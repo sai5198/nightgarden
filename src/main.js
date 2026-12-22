@@ -579,9 +579,9 @@ function statCard(iconName, label, value, unit, note, tone = 'lav') {
 
 function renderTopbar() {
   return `<header class="topbar">
-    <button class="brand" type="button" data-action="set-view" data-view="today" aria-label="Another Planner, open Today">
+    <button class="brand" type="button" data-action="set-view" data-view="today" aria-label="Nightbloom, open Today">
       <span class="brand-mark" aria-hidden="true">${icon('spark')}</span>
-      <span class="brand-name">ANOTHER <span>PLANNER</span></span>
+      <span class="brand-name">NIGHT<span>BLOOM</span></span>
     </button>
     <nav class="tabs" role="tablist" aria-label="Planner sections">
       ${TABS.map((tab) => {
@@ -597,7 +597,7 @@ function renderTopbar() {
 function renderFooter() {
   return `<footer class="footer">
     <div class="footer-left">
-      <span class="footer-brand">${icon('spark')} Another Planner</span>
+      <span class="footer-brand">${icon('spark')} Nightbloom</span>
       <span class="save-status${storageOk ? '' : ' is-warn'}" data-save-status aria-live="polite">${saveStatusText()}</span>
     </div>
     <div class="footer-actions">
@@ -726,7 +726,7 @@ function exportBackup() {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `another-planner-backup-${todayKey()}.json`;
+  link.download = `nightbloom-backup-${todayKey()}.json`;
   document.body.appendChild(link);
   link.click();
   link.remove();
@@ -1657,7 +1657,7 @@ app.addEventListener('change', async (event) => {
     window.alert('Backup restored. All planner data now comes from that file.');
   } else {
     el.value = '';
-    if (result === 'invalid') window.alert('That file is not a valid Another Planner backup.');
+    if (result === 'invalid') window.alert('That file is not a valid Nightbloom backup.');
     if (result === 'failed') window.alert('Could not show that backup. Your current data was kept.');
   }
 });

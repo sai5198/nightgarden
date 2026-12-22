@@ -23,7 +23,7 @@ Nightgarden is one page with six tabs.
 | **2027** | The year ahead: three big goals and twelve monthly chapters, each with a theme and a small plan. |
 | **Maps** | A goal map with one "North Star" in the center and four branches (health, work, home and money, people and adventure). Each branch shows progress and three small goals. |
 | **Notes** | A quick note box and a list of saved notes with date and tag. You can delete a note. |
-| **Settings** | Your own content editor. Change the water goal and add, edit or delete schedule events, streaks, year goals, monthly chapters, goal-map branches and Life Admin items. |
+| **Settings** | Your own content editor. Change the water goal, manage habits (add, rename, delete any habit), edit note tags, and add, edit or delete schedule events, streaks, year goals, monthly chapters, goal-map branches and Life Admin items. |
 
 ### Today tab, card by card
 
@@ -34,7 +34,7 @@ Nightgarden is one page with six tabs.
 - **Water** - a glass that fills as you log cups. The goal is 8 cups by default and you can change it in Settings (1 to 16). Use plus and minus.
 - **Sleep** - hours slept for the night, with plus and minus, and a small bar chart of the last 7 nights.
 - **Your Garden** - one plant for each habit. An unchecked habit is a small sprout. A checked habit grows into a flower. Click a plant to check or uncheck its habit.
-- **Habits** - the habit list with a 7-day dot row for each habit, a 7-day rate and an "Add habit" button. You can rename and delete habits you add yourself. The four starter habits are fixed.
+- **Habits** - the habit list with a 7-day dot row for each habit, a 7-day rate and an "Add habit" button. On Today you can rename and delete habits you add yourself; the four starter habits stay fixed there. In Settings you can add, rename and delete any habit, the starter ones too.
 - **Streaks** - two streaks ("No scrolling in bed" and "No sugar on weekdays") with a "Log today" button.
 
 ### Saving, backup and extras
@@ -44,7 +44,7 @@ Nightgarden is one page with six tabs.
 - **Export backup.** Downloads a JSON file named `nightgarden-backup-YYYY-MM-DD.json`.
 - **Import backup.** Reads a backup file, checks the task list, list items and notes, then replaces your data. If the file is bad or the screen cannot render, your current data is kept.
 - **Install app.** On browsers that support it, an "Install app" button appears. Nightgarden then runs as an installable app (PWA) and works offline after the first visit.
-- **Settings tab.** Edit all the content that starts as sample data: schedule events (time, title, detail, duration), streaks (name, goal in days), 2027 goals, the twelve 2027 month chapters, the four goal-map branches (title, progress %, up to four small goals) and Life Admin items. You can add and delete events, streaks, goals and list items, and edit months and branches. The water goal is set here too. Every change is saved right away.
+- **Settings tab.** Edit all the content that starts as sample data: habits (add up to 12, rename or delete any habit), note tags, schedule events (time, title, detail, duration), streaks (name, goal in days), 2027 goals, the twelve 2027 month chapters, the four goal-map branches (title, progress %, up to four small goals) and Life Admin items. You can add and delete events, streaks, goals and list items, and edit months, branches and note tags. The water goal is set here too. Every change is saved right away. Deleting a habit removes its check-ins on every day, and the garden grows one plant for each remaining habit.
 - **Reset demo.** Clears your changes and puts the sample data back.
 - **Reduced motion.** If your system asks for less motion, the app turns off its entry and garden animations.
 - **One look.** Dark glass cards, lavender and cream accents, a black and navy background, and a narrow layout that fits a phone at 440 px.
@@ -119,7 +119,7 @@ nightgarden/
 - **Storage** - one JSON record in `localStorage` under the key `another-planner-v2`. It holds `habits`, `days` (one entry per date), `lists`, `notes`, `agenda`, `streaks`, `yearGoals`, `months`, `mapBranches`, `waterGoal` and `savedAt`. If the browser blocks storage, the footer shows a warning instead of crashing.
 - **Content checks** - the `normalize...` helpers check each editable part (`agenda`, `streaks`, `yearGoals`, `months`, `mapBranches`, `waterGoal`). Saved data skips bad items. Backup import is strict and rejects a bad file. Old saved data and old backup files do not have these fields, so they load the starting content.
 - **View builders** - `renderToday`, `renderWeek`, `renderYear`, `renderMaps`, `renderNotes`, `renderSettings`. `render()` puts the top bar, the active view and the footer into the page and keeps keyboard focus in the right place.
-- **Settings** - `renderSettings()` draws one card for each editable part. Add and edit forms open in place and close on Save or Escape. `handleSettingsForm()` checks the fields, saves, and the view redraws. Deleting a streak also removes its logged days.
+- **Settings** - `renderSettings()` draws one card for each editable part. Add and edit forms open in place and close on Save or Escape. `handleSettingsForm()` checks the fields, saves, and the view redraws. Deleting a habit removes its check-ins from every day, and deleting a streak removes its logged days. A saved habit list can be empty: only missing or bad habit data gets the starter habits back.
 - **Garden** - `gardenPlant()` draws one SVG plant. `renderGarden()` maps one plant to each habit.
 - **Actions** - one click listener and one submit listener read the `data-action` and `data-form` values, update the state, then redraw.
 - **Backup** - `exportBackup()` downloads the JSON file. `importBackup()` checks the file shape and the list, task and note items before it saves. If anything is wrong, it alerts the user and keeps the current data.

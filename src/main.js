@@ -310,7 +310,8 @@ function normalizeHabits(raw) {
     habits.push({ id, title });
   });
 
-  return habits.length ? habits : clone(DEFAULT_HABITS);
+  // A saved empty list stays empty. Only missing or bad data gets the starter habits.
+  return Array.isArray(raw) ? habits : clone(DEFAULT_HABITS);
 }
 
 function uniqueId(used, base) {
@@ -1659,18 +1660,22 @@ function renderNotes() {
 /* Settings                                                            */
 /* ------------------------------------------------------------------ */
 
-const SETTINGS_LIMITS = { agenda: 12, streak: 8, yearGoal: 6, month: 12, branch: 4, list: 40 };
+const SETTINGS_LIMITS = { habit: 12, agenda: 12, streak: 8, yearGoal: 6, month: 12, branch: 4, list: 40 };
 const SETTINGS_KEYS = {
+  habit: 'habits',
   agenda: 'agenda',
   streak: 'streaks',
+  note: 'notes',
   yearGoal: 'yearGoals',
   month: 'months',
   branch: 'mapBranches',
   list: 'lists',
 };
 const SETTINGS_PREFIX = {
+  habit: 'habit',
   agenda: 'event',
   streak: 'streak',
+  note: 'note',
   yearGoal: 'goal',
   month: 'month',
   branch: 'branch',
@@ -1741,8 +1746,10 @@ function settingsCard(iconName, title, meta, body) {
 
 function renderSettings() {
   const goal = waterGoalValue();
+  const habits = state.habits;
   const agenda = state.agenda;
   const streaks = state.streaks;
+  const notes = state.notes;
   const goals = state.yearGoals;
   const months = state.months;
   const branches = state.mapBranches;
@@ -1755,6 +1762,35 @@ function renderSettings() {
     </label>
     <p class="settings-hint">The Water card on Today uses this goal. Pick a number from 1 to 16.</p>
   </div>`;
+
+  const habitsBody = `
+    ${habits.length ? `<div class="settings-list">${habits.map((habit, index) =>
+      settingsEditing('habit', habit.id)
+        ? settingsForm('habit', habit.id,
+            settingsInput('Habit name', 'title', habit.title, { max: 50, auto: true, placeholder: 'For example: Drink water' }),
+            'Save habit')
+        : settingsRow(
+            `<strong>${esc(habit.title)}</strong><small>${DEFAULT_HABIT_IDS.has(habit.id) ? 'Starter habit' : 'Your habit'} · plant ${index + 1} in the garden</small>`,
+            settingsTools('habit', habit.id, habit.title),
+          ),
+    ).join('')}</div>` : '<p class="settings-empty">No habits yet. Add one to plant your garden.</p>'}
+    ${settingsEditing('habit', null) ? settingsForm('habit', null,
+      settingsInput('Habit name', 'title', '', { max: 50, auto: true, placeholder: 'For example: Drink water' }),
+      'Add habit') : settingsAddButton('habit', 'Add habit', habits.length >= SETTINGS_LIMITS.habit)}
+  `;
+
+  const notesBody = `
+    ${notes.length ? `<div class="settings-list">${notes.map((note) =>
+      settingsEditing('note', note.id)
+        ? settingsForm('note', note.id,
+            settingsInput('Tag', 'tag', note.tag, { max: 20, auto: true, placeholder: 'Idea' }),
+            'Save tag')
+        : settingsRow(
+            `<span class="tag-pill">${esc(note.tag)}</span><small>${esc(note.text)}</small>`,
+            settingsTools('note', note.id, `tag of "${note.text.slice(0, 24)}"`, false),
+          ),
+    ).join('')}</div>` : '<p class="settings-empty">No notes yet. Write one in the Notes tab, then edit its tag here.</p>'}
+  `;
 
   const agendaBody = `
     ${agenda.length ? `<div class="settings-list">${agenda.map((item) =>
@@ -1871,9 +1907,11 @@ function renderSettings() {
     )}
     <div class="settings-layout">
       ${settingsCard('droplet', 'WATER GOAL', `${goal} glasses`, waterBody)}
+      ${settingsCard('habits', 'HABITS', `${habits.length}/${SETTINGS_LIMITS.habit}`, habitsBody)}
       ${settingsCard('clock', 'UP NEXT SCHEDULE', `${agenda.length}/${SETTINGS_LIMITS.agenda}`, agendaBody)}
       ${settingsCard('flame', 'STREAKS', `${streaks.length}/${SETTINGS_LIMITS.streak}`, streaksBody)}
       ${settingsCard('lists', 'LIFE ADMIN', `${lists.length} items`, listsBody)}
+      ${settingsCard('notes', 'NOTES TAGS', `${notes.length} notes`, notesBody)}
       ${settingsCard('spark', '2027 GOALS', `${goals.length}/${SETTINGS_LIMITS.yearGoal}`, goalsBody)}
       ${settingsCard('year', '2027 MONTHS', '12 chapters', monthsBody)}
       ${settingsCard('map', 'GOAL MAP BRANCHES', `${branches.length} branches`, branchesBody)}
@@ -1891,7 +1929,13 @@ function handleSettingsForm(kind, form) {
 
   let values;
 
-  if (kind === 'agenda') {
+  if (kind === 'habit') {
+    const title = field('title');
+    if (!title) return focusOn('title');
+    values = { title: title.slice(0, 50) };
+  } else if (kind === 'note') {
+    values = { tag: (field('tag') || 'Note').slice(0, 20) };
+  } else if (kind === 'agenda') {
     const title = field('title');
     if (!title) return focusOn('title');
     const time = field('time');
@@ -2150,13 +2194,21 @@ function handleAction(action, id, target) {
       const message =
         kind === 'streak'
           ? `Delete the streak "${name}"? All its logged days will be removed.`
-          : `Delete "${name}"?`;
+          : kind === 'habit'
+            ? `Delete the habit "${name}"? Its check-ins will be removed.`
+            : `Delete "${name}"?`;
       if (!window.confirm(message)) return;
       state[key] = list.filter((entry) => entry.id !== id);
       if (kind === 'streak') {
         for (const day of Object.values(state.days)) {
           if (day && typeof day === 'object' && day.streaks && typeof day.streaks === 'object') delete day.streaks[id];
         }
+      }
+      if (kind === 'habit') {
+        for (const day of Object.values(state.days)) {
+          if (day && typeof day === 'object' && day.habits && typeof day.habits === 'object') delete day.habits[id];
+        }
+        if (ui.editingHabit === id) ui.editingHabit = null;
       }
       if (ui.settingsEdit?.kind === kind && ui.settingsEdit?.id === id) ui.settingsEdit = null;
       break;
@@ -2286,7 +2338,7 @@ app.addEventListener('submit', (event) => {
   const form = event.target;
   if (!(form instanceof HTMLFormElement)) return;
 
-  const settingsMatch = form.dataset.form?.match(/^settings-(agenda|streak|yearGoal|month|branch|list)-(add|edit)$/);
+  const settingsMatch = form.dataset.form?.match(/^settings-(habit|agenda|streak|note|yearGoal|month|branch|list)-(add|edit)$/);
   if (settingsMatch) {
     event.preventDefault();
     handleSettingsForm(settingsMatch[1], form);

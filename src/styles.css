@@ -3819,6 +3819,11 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+.settings-row-main .tag-pill {
+  align-self: flex-start;
+  margin-bottom: 2px;
+}
+
 .settings-row-main small {
   font-size: 10.5px;
   font-weight: 500;

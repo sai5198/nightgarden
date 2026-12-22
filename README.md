@@ -1,6 +1,6 @@
 # Nightgarden
 
-A calm, dark daily planner. It tracks your tasks, habits, streaks, water, sleep and notes. A small garden grows as you check off your habits.
+A calm, dark night-ritual planner. Other planners are for mornings; this one is for nights. It tracks your tasks, habits, streaks, water, sleep and notes, and a small garden grows as you check off your habits. No account. No cloud. Your data stays here.
 
 **Live app:** https://another-planner-wwa7k2.freebuff.site
 
@@ -18,7 +18,7 @@ Nightgarden is one page with six tabs.
 
 | Tab | What it shows |
 | --- | --- |
-| **Today** | Your day at a glance. This is the main workspace. |
+| **Today** | Your day at a glance and your night ritual. This is the main workspace. The first screen shows the privacy promise: "No account. No cloud. Your data stays here." |
 | **Week** | Stats for the last 7 days: habit check-ins, habit rate, sleep average, open items, a 7-day rhythm board and a short insight. |
 | **2027** | The year ahead: three big goals and twelve monthly chapters, each with a theme and a small plan. |
 | **Maps** | A goal map with one "North Star" in the center and four branches (health, work, home and money, people and adventure). Each branch shows progress and three small goals. |
@@ -27,7 +27,8 @@ Nightgarden is one page with six tabs.
 
 ### Today tab, card by card
 
-- **Date header** - the real local date, the day number of the year, days left, a round progress ring and a bar for the year. Use the arrows or the date picker to look at another day. Future days are blocked.
+- **Date header** - the real local date, the day number of the year, days left, a round progress ring and a bar for the year. It also shows the privacy line "No account. No cloud. Your data stays here." The same line sits under the app name. Use the arrows or the date picker to look at another day. Future days are blocked.
+- **Close the day** - the night ritual, with five short steps: tick your habits, log water, log your sleep, write one line about today, and set tomorrow's first task. Each done step gets a check mark and the card counts them (for example "2 of 5 done"). When all are done the card says "Day closed. Sleep well." The one line is the same day note as in Today's Plan. Tomorrow's first task is saved as the first task of the next day, so it is waiting at the top of Today's Plan tomorrow. On past days the card is read only and has no tomorrow step.
 - **Up Next** - a small demo schedule for the day, with the next event marked.
 - **Today's Plan** - your task list for the day. You can add a task, tick it off, delete it, and write a short line note for the day.
 - **Life Admin** - a longer to-do list with due labels (for example "This week"). Items stay until you tick them off.
@@ -110,7 +111,7 @@ nightgarden/
 | `worker/index.js` | The host worker. For every request it asks the host to return the matching file from `dist/` (`env.ASSETS.fetch(request)`). |
 | `freebuff-site.json` | Tells the host where the worker is, which folder holds the built site (`dist`), and that this is a single-page app, so unknown paths fall back to `index.html`. It does not contain the site id. |
 | `site-id.txt` | The id of the deployed site. A deploy needs it. It is not a secret, and the app never reads it. |
-| `screenshots/` | Pictures used in this README. Both are taken at 440 px width with reduced motion on. |
+| `screenshots/` | Pictures used in this README. All are taken at 440 px width with reduced motion on. |
 
 ### Main parts of `src/main.js`
 
@@ -120,7 +121,7 @@ nightgarden/
 - **Content checks** - the `normalize...` helpers check each editable part (`agenda`, `streaks`, `yearGoals`, `months`, `mapBranches`, `waterGoal`). Saved data skips bad items. Backup import is strict and rejects a bad file. Old saved data and old backup files do not have these fields, so they load the starting content.
 - **View builders** - `renderToday`, `renderWeek`, `renderYear`, `renderMaps`, `renderNotes`, `renderSettings`. `render()` puts the top bar, the active view and the footer into the page and keeps keyboard focus in the right place.
 - **Settings** - `renderSettings()` draws one card for each editable part. Add and edit forms open in place and close on Save or Escape. `handleSettingsForm()` checks the fields, saves, and the view redraws. Deleting a habit removes its check-ins from every day, and deleting a streak removes its logged days. A saved habit list can be empty: only missing or bad habit data gets the starter habits back.
-- **Garden** - `gardenPlant()` draws one SVG plant. `renderGarden()` maps one plant to each habit.
+- **Night ritual** - `renderRitual()` draws the "Close the day" card. It reuses the normal habit, water and sleep actions, saves the one line through the day note, and `tomorrowFirstTask()` reads the next day's first task. The "tomorrow first task" form (`data-form="ritual-tomorrow"`) adds or renames that task.
 - **Actions** - one click listener and one submit listener read the `data-action` and `data-form` values, update the state, then redraw.
 - **Backup** - `exportBackup()` downloads the JSON file. `importBackup()` checks the file shape and the list, task and note items before it saves. If anything is wrong, it alerts the user and keeps the current data.
 - **Install and offline** - listens for `beforeinstallprompt` to show the "Install app" button, and registers the built service worker in production only.
@@ -130,7 +131,7 @@ nightgarden/
 ## Data and backups
 
 - **Where the data is:** only in this browser, in `localStorage`. There is no account, no server database and no tracking.
-- **Per day:** tasks, the day note, water, sleep, habit check-offs and streak logs belong to that date. The habit list, streak list, schedule, year goals, months, map branches, Life Admin list, notes and water goal are shared across days.
+- **Per day:** tasks, the day note, water, sleep, habit check-offs and streak logs belong to that date. The habit list, streak list, schedule, year goals, months, map branches, Life Admin list, notes and water goal are shared across days. The ritual's "one line" is the day note, and its "tomorrow's first task" is the first task of the next day's record.
 - **Backup format:** a JSON file with this shape:
 
   ```json

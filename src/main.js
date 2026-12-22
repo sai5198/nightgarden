@@ -22,6 +22,7 @@ const ICONS = {
   droplet:
     '<path d="M12 3.2c3.2 3.6 6 6.8 6 10.2a6 6 0 0 1-12 0c0-3.4 2.8-6.6 6-10.2Z"/>',
   moon: '<path d="M20 14.2A8.4 8.4 0 0 1 9.8 4 8.5 8.5 0 1 0 20 14.2Z"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   habits:
     '<path d="M20 11a8 8 0 0 0-14.7-3.6L4 9M4 4v5h5M4 13a8 8 0 0 0 14.7 3.6L20 15M20 20v-5h-5"/>',
   sprout:
@@ -792,10 +793,13 @@ function statCard(iconName, label, value, unit, note, tone = 'lav') {
 
 function renderTopbar() {
   return `<header class="topbar">
-    <button class="brand" type="button" data-action="set-view" data-view="today" aria-label="Nightgarden, open Today">
-      <span class="brand-mark" aria-hidden="true">${icon('spark')}</span>
-      <span class="brand-name">NIGHT<span>GARDEN</span></span>
-    </button>
+    <div class="brand-wrap">
+      <button class="brand" type="button" data-action="set-view" data-view="today" aria-label="Nightgarden, open Today">
+        <span class="brand-mark" aria-hidden="true">${icon('spark')}</span>
+        <span class="brand-name">NIGHT<span>GARDEN</span></span>
+      </button>
+      <span class="brand-tagline">No account. No cloud. Your data stays here.</span>
+    </div>
     <nav class="tabs" role="tablist" aria-label="Planner sections">
       ${TABS.map((tab) => {
         const active = ui.view === tab.id;
@@ -1004,6 +1008,7 @@ function renderToday() {
       ${renderHero(now, selected, day)}
       ${renderAgenda(selected)}
     </div>
+    ${renderRitual(day, selected)}
     <div class="dashboard">
       <div class="col-left">
         ${renderPlan(day, selected)}
@@ -1085,12 +1090,145 @@ function renderHero(now, selected, day) {
         </div>
       </div>
       <h1 id="greeting">${selected.isToday ? greetingFor(now.getHours()) : 'A look back.'}</h1>
-      <p>${sub}</p>
+      <p class="hero-sub">${sub}</p>
+      <div class="hero-privacy"><span class="privacy-line">${icon('lock')} No account. No cloud. Your data stays here.</span></div>
     </div>
     <div class="hero-foot">
       <div class="hero-progress" aria-hidden="true"><span style="width:${(progress * 100).toFixed(1)}%"></span></div>
       <div class="hero-foot-row"><span>Day ${dayNumber} of ${yearLength}</span><span>${yearLength - dayNumber} days left in ${year}</span></div>
     </div>
+  </section>`;
+}
+
+function tomorrowKey() {
+  return dayKey(addDays(new Date(), 1));
+}
+
+function tomorrowFirstTask() {
+  const task = readDay(tomorrowKey()).tasks[0];
+  return task && task.title ? task : null;
+}
+
+// The night ritual: tick habits, log water and sleep, write one line and
+// set tomorrow's first task. Shown for today (editable) and past days (read only).
+function renderRitual(day, selected) {
+  const canEdit = selected.isToday;
+  const habits = state.habits;
+  const doneToday = habits.filter((habit) => day.habits[habit.id]).length;
+  const habitsDone = habits.length > 0 && doneToday === habits.length;
+  const goal = waterGoalValue();
+  const waterDone = day.water >= goal;
+  const sleepDone = day.sleep > 0;
+  const lineDone = day.note.trim().length > 0;
+  const tomorrow = canEdit ? tomorrowFirstTask() : null;
+  const tomorrowDone = Boolean(tomorrow);
+  const steps = canEdit
+    ? [habitsDone, waterDone, sleepDone, lineDone, tomorrowDone]
+    : [habitsDone, waterDone, sleepDone, lineDone];
+  const doneCount = steps.filter(Boolean).length;
+  const total = steps.length;
+  const allDone = doneCount === total;
+  const stepClass = (done, extra = '') => `ritual-step${extra ? ` ${extra}` : ''}${done ? ' is-done' : ''}`;
+  const num = (done, index) => `<span class="ritual-num" aria-hidden="true">${done ? icon('check') : index + 1}</span>`;
+
+  return `<section class="card ritual-card${allDone ? ' is-complete' : ''}" aria-labelledby="ritual-title">
+    ${cardHead(
+      'moon',
+      canEdit ? 'CLOSE THE DAY' : 'NIGHT RITUAL',
+      'ritual-title',
+      `<span class="card-meta" aria-live="polite">${doneCount} of ${total} done</span>`,
+      'lav',
+    )}
+    <p class="ritual-lede">Other planners are for mornings. <strong>This one is for nights.</strong></p>
+    <div class="ritual-steps">
+      <div class="${stepClass(habitsDone, 'ritual-step--wide')}">
+        ${num(habitsDone, 0)}
+        <div class="ritual-step-body">
+          <div class="ritual-step-head">
+            <h3>Tick your habits</h3>
+            <span class="ritual-state">${habits.length ? `${doneToday} of ${habits.length} done` : 'No habits yet'}</span>
+          </div>
+          ${
+            habits.length
+              ? `<div class="ritual-habits">${habits
+                  .map((habit) => {
+                    const done = Boolean(day.habits[habit.id]);
+                    return `<button class="ritual-habit${done ? ' is-done' : ''}" type="button" data-action="toggle-habit" data-id="${esc(habit.id)}" aria-pressed="${done}"${canEdit ? '' : ' disabled'}>
+                      <span class="ritual-tick" aria-hidden="true">${done ? icon('check') : ''}</span>
+                      <span>${esc(habit.title)}</span>
+                    </button>`;
+                  })
+                  .join('')}</div>`
+              : '<p class="ritual-hint">No habits yet. Add one in Settings.</p>'
+          }
+        </div>
+      </div>
+      <div class="${stepClass(waterDone)}">
+        ${num(waterDone, 1)}
+        <div class="ritual-step-body">
+          <div class="ritual-step-head">
+            <h3 id="ritual-water-label">Log water</h3>
+            <span class="ritual-state">${waterDone ? 'Goal hit' : `${goal - day.water} to go`}</span>
+          </div>
+          <div class="ritual-control" role="group" aria-labelledby="ritual-water-label">
+            <button class="ritual-step-btn" type="button" data-action="water-minus" aria-label="Remove one glass of water"${day.water <= 0 || !canEdit ? ' disabled' : ''}>${icon('minus')}</button>
+            <span class="ritual-value">${day.water}<small>/${goal} glasses</small></span>
+            <button class="ritual-step-btn ritual-step-btn--accent" type="button" data-action="water-plus" aria-label="Add one glass of water"${day.water >= goal || !canEdit ? ' disabled' : ''}>${icon('plus')}</button>
+          </div>
+        </div>
+      </div>
+      <div class="${stepClass(sleepDone)}">
+        ${num(sleepDone, 2)}
+        <div class="ritual-step-body">
+          <div class="ritual-step-head">
+            <h3 id="ritual-sleep-label">Log your sleep</h3>
+            <span class="ritual-state">${sleepDone ? 'Logged' : 'Not logged'}</span>
+          </div>
+          <div class="ritual-control" role="group" aria-labelledby="ritual-sleep-label">
+            <button class="ritual-step-btn" type="button" data-action="sleep-minus" aria-label="Reduce sleep by 30 minutes"${day.sleep <= 0 || !canEdit ? ' disabled' : ''}>${icon('minus')}</button>
+            <span class="ritual-value">${sleepDone ? `${formatHours(day.sleep)}<small>h</small>` : '<small>— hours</small>'}</span>
+            <button class="ritual-step-btn ritual-step-btn--accent" type="button" data-action="sleep-plus" aria-label="Add 30 minutes of sleep"${day.sleep >= 12 || !canEdit ? ' disabled' : ''}>${icon('plus')}</button>
+          </div>
+        </div>
+      </div>
+      <div class="${stepClass(lineDone, 'ritual-step--wide')}">
+        ${num(lineDone, 3)}
+        <div class="ritual-step-body">
+          <div class="ritual-step-head">
+            <h3><label for="ritual-line-input">Write one line about today</label></h3>
+            <span class="ritual-state">${lineDone ? 'Written' : 'One line'}</span>
+          </div>
+          <div class="ritual-line">
+            <input id="ritual-line-input" data-input="ritual-line" type="text" maxlength="120" value="${esc(day.note)}" placeholder="One line about today..."${canEdit ? '' : ' disabled'}>
+          </div>
+        </div>
+      </div>
+      ${
+        canEdit
+          ? `<div class="${stepClass(tomorrowDone, 'ritual-step--wide')}">
+        ${num(tomorrowDone, 4)}
+        <div class="ritual-step-body">
+          <div class="ritual-step-head">
+            <h3><label for="ritual-tomorrow-input">Set tomorrow's first task</label></h3>
+            <span class="ritual-state">${tomorrowDone ? 'Set' : 'One small thing'}</span>
+          </div>
+          <form class="ritual-tomorrow" data-form="ritual-tomorrow" autocomplete="off">
+            <input id="ritual-tomorrow-input" name="title" data-input="tomorrow-first" type="text" maxlength="60" value="${esc(tomorrow?.title ?? '')}" placeholder="First task for tomorrow...">
+            <button class="mini-add-btn" type="submit">Set</button>
+          </form>
+          <p class="ritual-hint">${tomorrowDone ? "Tomorrow's plan will start with this task." : 'Pick one small thing so tomorrow starts easy.'}</p>
+        </div>
+      </div>`
+          : ''
+      }
+    </div>
+    <p class="ritual-foot">${
+      canEdit
+        ? allDone
+          ? 'Day closed. Sleep well.'
+          : 'Finish the steps you can, then rest.'
+        : 'A look back at this night.'
+    }</p>
   </section>`;
 }
 
@@ -2273,7 +2411,7 @@ app.addEventListener('click', (event) => {
 
 app.addEventListener('input', (event) => {
   const el = event.target;
-  if (el.matches('[data-input="daily-note"]')) {
+  if (el.matches('[data-input="daily-note"]') || el.matches('[data-input="ritual-line"]')) {
     editSelectedDay().note = el.value;
     saveState();
     updateSaveStatus();
@@ -2380,6 +2518,26 @@ app.addEventListener('submit', (event) => {
     ui.addingHabit = false;
     saveAndRender({ focus: '[data-action="start-add-habit"]' });
     pulseHabitRow(habit.id);
+    return;
+  }
+
+  if (form.dataset.form === 'ritual-tomorrow') {
+    event.preventDefault();
+    const input = form.elements.namedItem('title');
+    const title = input.value.trim();
+    if (!title) {
+      input.focus();
+      return;
+    }
+    const key = tomorrowKey();
+    const next = readDay(key);
+    if (next.tasks[0]) {
+      next.tasks[0].title = title.slice(0, 60);
+    } else {
+      next.tasks.unshift({ id: `task-${Date.now()}`, title: title.slice(0, 60), detail: '', done: false });
+    }
+    state.days[key] = next;
+    saveAndRender({ focus: '[data-input="tomorrow-first"]' });
     return;
   }
 

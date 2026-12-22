@@ -222,6 +222,24 @@ button:disabled {
   gap: 18px;
 }
 
+.brand-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.brand-tagline {
+  max-width: 300px;
+  padding-left: 42px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  color: #9e9bb6;
+}
+
 .brand {
   display: inline-flex;
   align-items: center;
@@ -723,11 +741,38 @@ button:disabled {
   color: #f7f5ec;
 }
 
-.hero-copy > p:last-child {
+.hero-copy .hero-sub {
   max-width: 440px;
   font-size: 13px;
   line-height: 1.5;
   color: #b9b6c8;
+}
+
+.hero-privacy {
+  margin-top: 10px;
+}
+
+.privacy-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(240, 235, 197, 0.16);
+  background: rgba(240, 235, 197, 0.07);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  color: #e9e4c8;
+}
+
+.privacy-line .icon {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+  color: #f0ebc5;
 }
 
 .hero-foot {
@@ -3937,6 +3982,352 @@ button:disabled {
 
 @media (max-width: 980px) {
   .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Close the day ritual                                                */
+/* ------------------------------------------------------------------ */
+
+.ritual-card {
+  margin-bottom: 18px;
+  padding: 20px 24px 18px;
+  border-color: rgba(255, 255, 255, 0.09);
+  background:
+    radial-gradient(ellipse 60% 130% at 100% 0%, rgba(130, 124, 240, 0.16), transparent 62%),
+    linear-gradient(158deg, rgba(22, 22, 40, 0.86) 0%, rgba(12, 12, 22, 0.9) 55%, rgba(9, 9, 16, 0.92) 100%);
+}
+
+.ritual-card.is-complete {
+  border-color: rgba(170, 167, 255, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 26px 50px -34px rgba(0, 0, 0, 0.9),
+    0 0 56px -30px rgba(140, 133, 255, 0.7);
+}
+
+.ritual-lede {
+  margin-bottom: 14px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #b9b6c8;
+}
+
+.ritual-lede strong {
+  font-weight: 700;
+  color: #ece9da;
+}
+
+.ritual-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ritual-step {
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.028);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.ritual-step--wide {
+  grid-column: 1 / -1;
+}
+
+.ritual-step.is-done {
+  border-color: rgba(170, 167, 255, 0.24);
+  background: rgba(170, 167, 255, 0.07);
+}
+
+.ritual-num {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  color: #a5a2b8;
+}
+
+.ritual-num .icon {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.5;
+}
+
+.ritual-step.is-done .ritual-num {
+  border-color: transparent;
+  background: linear-gradient(135deg, #d2ceff, #8d88ff);
+  color: #181729;
+}
+
+.ritual-step-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ritual-step-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ritual-step-head h3 {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  line-height: 1.35;
+  color: #efede4;
+}
+
+.ritual-step-head label {
+  cursor: pointer;
+}
+
+.ritual-state {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #9d9ab3;
+  white-space: nowrap;
+}
+
+.ritual-step.is-done .ritual-state {
+  color: #c8c5ff;
+}
+
+.ritual-habits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.ritual-habit {
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px 6px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.035);
+  color: #dddad0;
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+}
+
+.ritual-habit > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ritual-tick {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  color: #181729;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.ritual-tick .icon {
+  width: 10px;
+  height: 10px;
+  stroke-width: 2.6;
+}
+
+.ritual-habit:hover:not(:disabled) {
+  border-color: rgba(170, 167, 255, 0.45);
+}
+
+.ritual-habit.is-done {
+  border-color: rgba(170, 167, 255, 0.34);
+  background: rgba(170, 167, 255, 0.13);
+  color: #f1efe6;
+}
+
+.ritual-habit.is-done .ritual-tick {
+  border-color: transparent;
+  background: linear-gradient(135deg, #d2ceff, #8d88ff);
+}
+
+.ritual-habit:disabled {
+  cursor: default;
+}
+
+.ritual-control {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ritual-step-btn {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.045);
+  color: #e6e3d8;
+  transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+}
+
+.ritual-step-btn .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.ritual-step-btn:hover:not(:disabled) {
+  border-color: rgba(170, 167, 255, 0.5);
+  background: rgba(170, 167, 255, 0.12);
+  color: #f4f2e9;
+}
+
+.ritual-step-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.ritual-step-btn--accent {
+  border-color: transparent;
+  background: linear-gradient(135deg, #d4d1ff, #8f8aff);
+  color: #17162c;
+}
+
+.ritual-step-btn--accent:hover:not(:disabled) {
+  border-color: transparent;
+  background: linear-gradient(135deg, #d4d1ff, #8f8aff);
+  color: #17162c;
+  filter: brightness(1.07);
+}
+
+.ritual-value {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  color: #f4f1e6;
+  white-space: nowrap;
+}
+
+.ritual-value small {
+  margin-left: 4px;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #9d9ab3;
+}
+
+.ritual-line {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(8, 8, 15, 0.5);
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.ritual-line:focus-within {
+  border-color: rgba(170, 167, 255, 0.65);
+  background: rgba(12, 12, 22, 0.8);
+}
+
+.ritual-line input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 9px 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ritual-line input:disabled {
+  color: #b0adc0;
+}
+
+.ritual-tomorrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ritual-tomorrow input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  outline: none;
+  background: rgba(8, 8, 15, 0.5);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.ritual-tomorrow input:focus {
+  border-color: rgba(170, 167, 255, 0.65);
+  background: rgba(12, 12, 22, 0.8);
+}
+
+.ritual-line input::placeholder,
+.ritual-tomorrow input::placeholder {
+  color: #77748f;
+  font-weight: 500;
+}
+
+.ritual-hint {
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: #8b88a0;
+}
+
+.ritual-foot {
+  margin-top: 12px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #a9a6ba;
+}
+
+.ritual-card.is-complete .ritual-foot {
+  color: #d9d6ff;
+}
+
+@media (max-width: 760px) {
+  .ritual-card {
+    padding: 18px 18px 16px;
+  }
+
+  .ritual-steps {
     grid-template-columns: minmax(0, 1fr);
   }
 }

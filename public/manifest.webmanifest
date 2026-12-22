@@ -1,7 +1,7 @@
 {
   "name": "Nightgarden",
   "short_name": "Nightgarden",
-  "description": "A calm, dark daily dashboard for your tasks, habits, water, sleep, streaks and the year ahead.",
+  "description": "Nightgarden is a calm, dark night-ritual planner. No account. No cloud. Your data stays here.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

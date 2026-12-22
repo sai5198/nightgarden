@@ -6,15 +6,15 @@ A calm, dark daily planner. It tracks your tasks, habits, streaks, water, sleep 
 
 > The web address still contains the first project name (`another-planner-wwa7k2`). That is only the host name. The app itself is Nightgarden.
 
-| Today (440 px) | Week (440 px) |
-| --- | --- |
-| ![Today tab](screenshots/today-440.png) | ![Week tab](screenshots/week-440.png) |
+| Today (440 px) | Week (440 px) | Settings (440 px) |
+| --- | --- | --- |
+| ![Today tab](screenshots/today-440.png) | ![Week tab](screenshots/week-440.png) | ![Settings tab](screenshots/settings-440.png) |
 
 ---
 
 ## What the app does
 
-Nightgarden is one page with five tabs.
+Nightgarden is one page with six tabs.
 
 | Tab | What it shows |
 | --- | --- |
@@ -23,6 +23,7 @@ Nightgarden is one page with five tabs.
 | **2027** | The year ahead: three big goals and twelve monthly chapters, each with a theme and a small plan. |
 | **Maps** | A goal map with one "North Star" in the center and four branches (health, work, home and money, people and adventure). Each branch shows progress and three small goals. |
 | **Notes** | A quick note box and a list of saved notes with date and tag. You can delete a note. |
+| **Settings** | Your own content editor. Change the water goal and add, edit or delete schedule events, streaks, year goals, monthly chapters, goal-map branches and Life Admin items. |
 
 ### Today tab, card by card
 
@@ -30,7 +31,7 @@ Nightgarden is one page with five tabs.
 - **Up Next** - a small demo schedule for the day, with the next event marked.
 - **Today's Plan** - your task list for the day. You can add a task, tick it off, delete it, and write a short line note for the day.
 - **Life Admin** - a longer to-do list with due labels (for example "This week"). Items stay until you tick them off.
-- **Water** - a glass that fills as you log cups. The goal is 8 cups. Use plus and minus.
+- **Water** - a glass that fills as you log cups. The goal is 8 cups by default and you can change it in Settings (1 to 16). Use plus and minus.
 - **Sleep** - hours slept for the night, with plus and minus, and a small bar chart of the last 7 nights.
 - **Your Garden** - one plant for each habit. An unchecked habit is a small sprout. A checked habit grows into a flower. Click a plant to check or uncheck its habit.
 - **Habits** - the habit list with a 7-day dot row for each habit, a 7-day rate and an "Add habit" button. You can rename and delete habits you add yourself. The four starter habits are fixed.
@@ -43,6 +44,7 @@ Nightgarden is one page with five tabs.
 - **Export backup.** Downloads a JSON file named `nightgarden-backup-YYYY-MM-DD.json`.
 - **Import backup.** Reads a backup file, checks the task list, list items and notes, then replaces your data. If the file is bad or the screen cannot render, your current data is kept.
 - **Install app.** On browsers that support it, an "Install app" button appears. Nightgarden then runs as an installable app (PWA) and works offline after the first visit.
+- **Settings tab.** Edit all the content that starts as sample data: schedule events (time, title, detail, duration), streaks (name, goal in days), 2027 goals, the twelve 2027 month chapters, the four goal-map branches (title, progress %, up to four small goals) and Life Admin items. You can add and delete events, streaks, goals and list items, and edit months and branches. The water goal is set here too. Every change is saved right away.
 - **Reset demo.** Clears your changes and puts the sample data back.
 - **Reduced motion.** If your system asks for less motion, the app turns off its entry and garden animations.
 - **One look.** Dark glass cards, lavender and cream accents, a black and navy background, and a narrow layout that fits a phone at 440 px.
@@ -82,12 +84,13 @@ nightgarden/
 │       ├── icon-192.png        Home screen icon (small)
 │       └── icon-512.png        Home screen icon (large)
 ├── src/
-│   ├── main.js                 All app logic and markup in one file
+│   ├── main.js                 All app logic, markup and the Settings editor in one file
 │   ├── styles.css              All styles: glass cards, layout, garden, motion
 │   └── assets/fonts/           Local font files (Barlow Condensed, Manrope)
 ├── screenshots/
 │   ├── today-440.png           Today tab at 440 px
-│   └── week-440.png            Week tab at 440 px
+│   ├── week-440.png            Week tab at 440 px
+│   └── settings-440.png        Settings tab at 440 px
 ├── .gitignore                  Skips node_modules, dist, .freebuff, .cloud-attachments
 └── README.md                   This file
 ```
@@ -97,7 +100,7 @@ nightgarden/
 | File | What it is |
 | --- | --- |
 | `index.html` | The single HTML page. Sets the title "Nightgarden", the description, the dark theme color, the mobile app metas and the icons, then loads `src/main.js`. The app draws everything else. |
-| `src/main.js` | The whole app, with no framework. It holds the starter data, the store, the five view builders, the click and form handlers, backup export and import, and the install button. |
+| `src/main.js` | The whole app, with no framework. It holds the starter data, the store, the six view builders, the Settings editor, the click and form handlers, backup export and import, and the install button. |
 | `src/styles.css` | The whole look. CSS variables for colors, glass card styles, grid and phone layout, garden plant styles, screen-entry animations and the reduced-motion rules at the end. |
 | `src/assets/fonts/` | The two bundled fonts. Vite copies them into `dist/assets` with hashed names. The app does not load fonts from the internet. |
 | `public/favicon.svg` | The tab icon: the lavender flower mark. |
@@ -113,8 +116,10 @@ nightgarden/
 
 - **Defaults and demo data** - the tab list, the four starter habits (`move`, `read`, `phone`, `plan`), the sample schedule, year goals, month chapters, map branches, the Life Admin list and sample tasks.
 - **Date helpers** - build and read `YYYY-MM-DD` day keys, add days, find the day of the year and the days until a date. Today is always the real local date.
-- **Storage** - one JSON record in `localStorage` under the key `another-planner-v2`. It holds `habits`, `days` (one entry per date), `lists`, `notes` and `savedAt`. If the browser blocks storage, the footer shows a warning instead of crashing.
-- **View builders** - `renderToday`, `renderWeek`, `renderYear`, `renderMaps`, `renderNotes`. `render()` puts the top bar, the active view and the footer into the page and keeps keyboard focus in the right place.
+- **Storage** - one JSON record in `localStorage` under the key `another-planner-v2`. It holds `habits`, `days` (one entry per date), `lists`, `notes`, `agenda`, `streaks`, `yearGoals`, `months`, `mapBranches`, `waterGoal` and `savedAt`. If the browser blocks storage, the footer shows a warning instead of crashing.
+- **Content checks** - the `normalize...` helpers check each editable part (`agenda`, `streaks`, `yearGoals`, `months`, `mapBranches`, `waterGoal`). Saved data skips bad items. Backup import is strict and rejects a bad file. Old saved data and old backup files do not have these fields, so they load the starting content.
+- **View builders** - `renderToday`, `renderWeek`, `renderYear`, `renderMaps`, `renderNotes`, `renderSettings`. `render()` puts the top bar, the active view and the footer into the page and keeps keyboard focus in the right place.
+- **Settings** - `renderSettings()` draws one card for each editable part. Add and edit forms open in place and close on Save or Escape. `handleSettingsForm()` checks the fields, saves, and the view redraws. Deleting a streak also removes its logged days.
 - **Garden** - `gardenPlant()` draws one SVG plant. `renderGarden()` maps one plant to each habit.
 - **Actions** - one click listener and one submit listener read the `data-action` and `data-form` values, update the state, then redraw.
 - **Backup** - `exportBackup()` downloads the JSON file. `importBackup()` checks the file shape and the list, task and note items before it saves. If anything is wrong, it alerts the user and keeps the current data.
@@ -125,14 +130,14 @@ nightgarden/
 ## Data and backups
 
 - **Where the data is:** only in this browser, in `localStorage`. There is no account, no server database and no tracking.
-- **Per day:** tasks, the day note, water, sleep and habit check-offs belong to that date. The habit list, Life Admin list and notes are shared across days.
+- **Per day:** tasks, the day note, water, sleep, habit check-offs and streak logs belong to that date. The habit list, streak list, schedule, year goals, months, map branches, Life Admin list, notes and water goal are shared across days.
 - **Backup format:** a JSON file with this shape:
 
   ```json
   { "app": "another-planner", "version": 2, "exportedAt": "...", "data": { ... } }
   ```
 
-  The name `another-planner` inside the file and in the storage key is kept on purpose from the app's first name. Old backups and old saved data still work after the rename to Nightgarden.
+  The name `another-planner` inside the file and in the storage key is kept on purpose from the app's first name. Old backups and old saved data still work after the rename to Nightgarden, and backups made before the Settings tab load the starting content for the parts that are new.
 - **Reset:** "Reset demo" clears the saved record and restores the sample data.
 
 ---

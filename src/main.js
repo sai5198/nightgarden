@@ -51,6 +51,8 @@ const ICONS = {
   home: '<path d="m3 11 9-7 9 7v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8Z"/><path d="M9 21v-6h6v6"/>',
   compass:
     '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/>',
+  settings:
+    '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
 };
 
 function icon(name) {
@@ -67,6 +69,7 @@ const TABS = [
   { id: 'year', label: '2027', icon: 'year' },
   { id: 'maps', label: 'Maps', icon: 'map' },
   { id: 'notes', label: 'Notes', icon: 'notes' },
+  { id: 'settings', label: 'Settings', icon: 'settings' },
 ];
 
 const DEFAULT_HABITS = [
@@ -78,25 +81,27 @@ const DEFAULT_HABITS = [
 
 const DEFAULT_HABIT_IDS = new Set(DEFAULT_HABITS.map((habit) => habit.id));
 
-const STREAKS = [
+const DEFAULT_WATER_GOAL = 8;
+
+const DEFAULT_STREAKS = [
   { id: 'no-scroll', title: 'No scrolling in bed', goal: 7 },
   { id: 'no-sugar', title: 'No sugar on weekdays', goal: 30 },
 ];
 
-const AGENDA = [
+const DEFAULT_AGENDA = [
   { time: '09:00', title: 'Deep work', detail: 'Focus block · strategy draft', duration: '2h' },
   { time: '13:00', title: 'Lunch with Sam', detail: 'Café Miel · bring the notebook', duration: '1h' },
   { time: '19:30', title: 'Dinner with friends', detail: 'Nori · table for four', duration: '2h' },
   { time: '21:30', title: 'Wind-down', detail: 'No screens · read before bed', duration: '30m' },
 ];
 
-const YEAR_GOALS = [
+const DEFAULT_YEAR_GOALS = [
   { label: 'READ MORE', value: '24', unit: 'books', pace: '2 books a month' },
   { label: 'MOVE MORE', value: '150', unit: 'days', pace: '3 sessions a week' },
   { label: 'SAVE MORE', value: '$6k', unit: '', pace: '$500 a month' },
 ];
 
-const MONTHS = [
+const DEFAULT_MONTHS = [
   { name: 'January', theme: 'Reset and root', text: 'Build the morning routine. Clear the desk. Write the one-page plan.' },
   { name: 'February', theme: 'Go deeper', text: 'Finish the side project. Read two books. Protect quiet Fridays.' },
   { name: 'March', theme: 'Move', text: 'Three long walks a week. Sign up for the spring 10k.' },
@@ -111,7 +116,7 @@ const MONTHS = [
   { name: 'December', theme: 'Reflect', text: 'Choose one word for 2028. Rest before the new year.' },
 ];
 
-const MAP_BRANCHES = [
+const DEFAULT_MAP_BRANCHES = [
   {
     pos: 'tl',
     icon: 'heart',
@@ -278,6 +283,12 @@ function seedState(now = new Date()) {
     days,
     lists: clone(DEFAULT_LISTS),
     notes: defaultNotes(now),
+    agenda: defaultAgenda(),
+    streaks: defaultStreaks(),
+    yearGoals: defaultYearGoals(),
+    months: defaultMonths(),
+    mapBranches: defaultMapBranches(),
+    waterGoal: DEFAULT_WATER_GOAL,
     savedAt: null,
   };
 }
@@ -310,6 +321,179 @@ function uniqueId(used, base) {
     id = `${base}-${n}`;
   }
   return id;
+}
+
+/* ------------------------------------------------------------------ */
+/* Editable content: default copies and checks                         */
+/* ------------------------------------------------------------------ */
+
+function defaultAgenda() {
+  return DEFAULT_AGENDA.map((item, index) => ({ id: `event-${index + 1}`, ...item }));
+}
+
+function defaultStreaks() {
+  return clone(DEFAULT_STREAKS);
+}
+
+function defaultYearGoals() {
+  return DEFAULT_YEAR_GOALS.map((goal, index) => ({ id: `goal-${index + 1}`, ...goal }));
+}
+
+function defaultMonths() {
+  return DEFAULT_MONTHS.map((month, index) => ({ id: `month-${index + 1}`, ...month }));
+}
+
+function defaultMapBranches() {
+  return DEFAULT_MAP_BRANCHES.map((branch, index) => ({ id: `branch-${index + 1}`, ...branch }));
+}
+
+function cleanText(value, max) {
+  return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+function cleanId(item, used, base) {
+  let id = typeof item?.id === 'string' ? item.id.trim().slice(0, 40) : '';
+  if (!id || used.has(id)) id = uniqueId(used, base);
+  used.add(id);
+  return id;
+}
+
+function normalizeAgenda(raw, strict) {
+  if (raw === undefined) return defaultAgenda();
+  if (!Array.isArray(raw)) return strict ? null : defaultAgenda();
+  const list = [];
+  const used = new Set();
+  for (let index = 0; index < raw.length && list.length < 12; index += 1) {
+    const item = raw[index];
+    const title = cleanText(item?.title, 60);
+    if (!item || typeof item !== 'object' || Array.isArray(item) || !title) {
+      if (strict) return null;
+      continue;
+    }
+    const rawTime = cleanText(item.time, 5);
+    list.push({
+      id: cleanId(item, used, `event-${index + 1}`),
+      time: /^([01]\d|2[0-3]):[0-5]\d$/.test(rawTime) ? rawTime : '09:00',
+      title,
+      detail: cleanText(item.detail, 80),
+      duration: cleanText(item.duration, 12),
+    });
+  }
+  return list;
+}
+
+function normalizeStreaks(raw, strict) {
+  if (raw === undefined) return defaultStreaks();
+  if (!Array.isArray(raw)) return strict ? null : defaultStreaks();
+  const list = [];
+  const used = new Set();
+  for (let index = 0; index < raw.length && list.length < 8; index += 1) {
+    const item = raw[index];
+    const title = cleanText(item?.title, 50);
+    if (!item || typeof item !== 'object' || Array.isArray(item) || !title) {
+      if (strict) return null;
+      continue;
+    }
+    const rawGoal = item.goal === '' || item.goal === null ? NaN : Number(item.goal);
+    list.push({
+      id: cleanId(item, used, `streak-${index + 1}`),
+      title,
+      goal: Number.isFinite(rawGoal) ? clamp(Math.round(rawGoal), 1, 365) : 7,
+    });
+  }
+  return list;
+}
+
+function normalizeYearGoals(raw, strict) {
+  if (raw === undefined) return defaultYearGoals();
+  if (!Array.isArray(raw)) return strict ? null : defaultYearGoals();
+  const list = [];
+  const used = new Set();
+  for (let index = 0; index < raw.length && list.length < 6; index += 1) {
+    const item = raw[index];
+    const label = cleanText(item?.label, 24);
+    const value = cleanText(item?.value, 12);
+    if (!item || typeof item !== 'object' || Array.isArray(item) || !label || !value) {
+      if (strict) return null;
+      continue;
+    }
+    list.push({
+      id: cleanId(item, used, `goal-${index + 1}`),
+      label,
+      value,
+      unit: cleanText(item.unit, 16),
+      pace: cleanText(item.pace, 40),
+    });
+  }
+  return list;
+}
+
+function normalizeMonths(raw, strict) {
+  if (raw === undefined) return defaultMonths();
+  if (!Array.isArray(raw)) return strict ? null : defaultMonths();
+  const defaults = defaultMonths();
+  const list = [];
+  for (let index = 0; index < raw.length && list.length < 12; index += 1) {
+    const item = raw[index];
+    const name = cleanText(item?.name, 20);
+    if (!item || typeof item !== 'object' || Array.isArray(item) || !name) {
+      if (strict) return null;
+      list.push(defaults[list.length]);
+      continue;
+    }
+    list.push({
+      id: `month-${index + 1}`,
+      name,
+      theme: cleanText(item.theme, 30),
+      text: cleanText(item.text, 160),
+    });
+  }
+  if (list.length !== 12) {
+    if (strict) return null;
+    while (list.length < 12) list.push(defaults[list.length]);
+  }
+  return list;
+}
+
+function normalizeMapBranches(raw, strict) {
+  if (raw === undefined) return defaultMapBranches();
+  if (!Array.isArray(raw)) return strict ? null : defaultMapBranches();
+  const defaults = defaultMapBranches();
+  const list = [];
+  for (let index = 0; index < 4; index += 1) {
+    const base = defaults[index];
+    const item = raw[index];
+    if (item === undefined) {
+      if (strict) return null;
+      list.push(base);
+      continue;
+    }
+    const title = cleanText(item?.title, 40);
+    if (!item || typeof item !== 'object' || Array.isArray(item) || !title) {
+      if (strict) return null;
+      list.push(base);
+      continue;
+    }
+    const rawPct = item.pct === '' || item.pct === null ? NaN : Number(item.pct);
+    list.push({
+      id: base.id,
+      pos: base.pos,
+      icon: base.icon,
+      tone: base.tone,
+      title,
+      pct: Number.isFinite(rawPct) ? clamp(Math.round(rawPct), 0, 100) : 0,
+      goals: Array.isArray(item.goals) ? item.goals.map((goal) => cleanText(goal, 60)).filter(Boolean).slice(0, 4) : [],
+    });
+  }
+  return list;
+}
+
+function normalizeWaterGoal(raw, strict) {
+  if (raw === undefined) return DEFAULT_WATER_GOAL;
+  if (raw === null || raw === '') return strict ? null : DEFAULT_WATER_GOAL;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return strict ? null : DEFAULT_WATER_GOAL;
+  return clamp(Math.round(value), 1, 16);
 }
 
 // Backup files must have clean list items. Saved data skips bad items instead.
@@ -374,11 +558,25 @@ function normalizeState(raw, { strict = false } = {}) {
   const notes = normalizeNotes(raw.notes, strict);
   if (!lists || !notes) return null;
 
+  const agenda = normalizeAgenda(raw.agenda, strict);
+  const streaks = normalizeStreaks(raw.streaks, strict);
+  const yearGoals = normalizeYearGoals(raw.yearGoals, strict);
+  const months = normalizeMonths(raw.months, strict);
+  const mapBranches = normalizeMapBranches(raw.mapBranches, strict);
+  const waterGoal = normalizeWaterGoal(raw.waterGoal, strict);
+  if (!agenda || !streaks || !yearGoals || !months || !mapBranches || waterGoal === null) return null;
+
   return {
     habits: normalizeHabits(raw.habits),
     days: raw.days,
     lists,
     notes,
+    agenda,
+    streaks,
+    yearGoals,
+    months,
+    mapBranches,
+    waterGoal,
     savedAt: typeof raw.savedAt === 'string' ? raw.savedAt : null,
   };
 }
@@ -404,9 +602,21 @@ function loadState() {
 }
 
 let state = loadState();
-const ui = { view: 'today', addingTask: false, addingHabit: false, editingHabit: null, noteDraft: '', selectedDay: todayKey() };
+const ui = {
+  view: 'today',
+  addingTask: false,
+  addingHabit: false,
+  editingHabit: null,
+  settingsEdit: null,
+  noteDraft: '',
+  selectedDay: todayKey(),
+};
 let renderedDay = '';
 let storageOk = true;
+
+function waterGoalValue() {
+  return clamp(Math.round(Number(state.waterGoal) || DEFAULT_WATER_GOAL), 1, 16);
+}
 
 function saveState() {
   const stamp = new Date().toISOString();
@@ -457,11 +667,11 @@ function readDay(key) {
   }
 
   if (typeof raw.note === 'string') day.note = raw.note.slice(0, 120);
-  if (Number.isFinite(raw.water)) day.water = clamp(Math.round(raw.water), 0, 8);
+  if (Number.isFinite(raw.water)) day.water = clamp(Math.round(raw.water), 0, waterGoalValue());
   if (Number.isFinite(raw.sleep)) day.sleep = clamp(Math.round(raw.sleep * 2) / 2, 0, 12);
 
   for (const habit of state.habits) day.habits[habit.id] = Boolean(raw.habits?.[habit.id]);
-  for (const streak of STREAKS) day.streaks[streak.id] = Boolean(raw.streaks?.[streak.id]);
+  for (const streak of state.streaks) day.streaks[streak.id] = Boolean(raw.streaks?.[streak.id]);
 
   return day;
 }
@@ -486,6 +696,7 @@ function shiftSelectedDay(amount) {
   ui.addingTask = false;
   ui.addingHabit = false;
   ui.editingHabit = null;
+  ui.settingsEdit = null;
   render({ focus: 'auto' });
 }
 
@@ -496,6 +707,7 @@ function setSelectedDay(value) {
   ui.addingTask = false;
   ui.addingHabit = false;
   ui.editingHabit = null;
+  ui.settingsEdit = null;
   render({ focus: parsed ? '[data-input="date-select"]' : null });
 }
 
@@ -647,6 +859,8 @@ function renderView() {
       return renderMaps();
     case 'notes':
       return renderNotes();
+    case 'settings':
+      return renderSettings();
     default:
       return renderToday();
   }
@@ -755,6 +969,7 @@ async function importBackup(file) {
     ui.addingTask = false;
     ui.addingHabit = false;
     ui.editingHabit = null;
+    ui.settingsEdit = null;
     ui.noteDraft = '';
     render({ focus: null, enter: true });
   } catch {
@@ -879,18 +1094,27 @@ function renderHero(now, selected, day) {
 }
 
 function renderAgenda(selected) {
+  const events = state.agenda;
+  const count = `${events.length} event${events.length === 1 ? '' : 's'}`;
+
   return `<section class="card agenda-card" aria-labelledby="agenda-title">
-    ${cardHead('clock', selected.isToday ? 'UP NEXT' : 'DAILY RHYTHM', 'agenda-title', `<span class="card-meta">${AGENDA.length} events</span>`)}
-    <ul class="agenda-list">
-      ${AGENDA.map(
-        (item, i) => `<li class="agenda-row${i === 0 ? ' is-next' : ''}">
-          <span class="agenda-time">${item.time}</span>
+    ${cardHead('clock', selected.isToday ? 'UP NEXT' : 'DAILY RHYTHM', 'agenda-title', `<span class="card-meta">${count}</span>`)}
+    ${
+      events.length
+        ? `<ul class="agenda-list">
+      ${events
+        .map(
+          (item, i) => `<li class="agenda-row${i === 0 ? ' is-next' : ''}">
+          <span class="agenda-time">${esc(item.time)}</span>
           <span class="agenda-rail" aria-hidden="true"><span class="agenda-dot"></span></span>
-          <span class="agenda-copy"><strong>${item.title}</strong><small>${item.detail}</small></span>
-          ${i === 0 && selected.isToday ? '<span class="agenda-tag">Next</span>' : `<span class="agenda-dur">${item.duration}</span>`}
+          <span class="agenda-copy"><strong>${esc(item.title)}</strong>${item.detail ? `<small>${esc(item.detail)}</small>` : ''}</span>
+          ${i === 0 && selected.isToday ? '<span class="agenda-tag">Next</span>' : item.duration ? `<span class="agenda-dur">${esc(item.duration)}</span>` : ''}
         </li>`,
-      ).join('')}
-    </ul>
+        )
+        .join('')}
+    </ul>`
+        : '<p class="empty-line">No events yet. Add your own in Settings.</p>'
+    }
   </section>`;
 }
 
@@ -960,23 +1184,24 @@ function renderLists() {
 
 function renderWater(day) {
   const water = day.water;
-  const meta = water >= 8 ? 'Goal hit' : `${8 - water} to go`;
+  const goal = waterGoalValue();
+  const meta = water >= goal ? 'Goal hit' : `${goal - water} to go`;
 
   return `<section class="card vital-card water-card" aria-labelledby="water-title">
     ${cardHead('droplet', 'WATER', 'water-title', `<span class="card-meta" aria-live="polite">${meta}</span>`, 'lav')}
     <div class="water-body">
-      <div class="glass${water === 0 ? ' is-empty' : ''}" role="img" aria-label="${water} of 8 glasses of water">
+      <div class="glass${water === 0 ? ' is-empty' : ''}" role="img" aria-label="${water} of ${goal} glasses of water">
         <span class="glass-straw" aria-hidden="true"></span>
-        <span class="glass-fill" style="height:${((water / 8) * 100).toFixed(1)}%" aria-hidden="true"></span>
+        <span class="glass-fill" style="height:${((water / goal) * 100).toFixed(1)}%" aria-hidden="true"></span>
       </div>
       <div class="water-info">
-        <div class="metric"><span class="metric-num">${water}</span><span class="metric-den">/8</span></div>
+        <div class="metric"><span class="metric-num">${water}</span><span class="metric-den">/${goal}</span></div>
         <div class="water-drops" aria-hidden="true">
-          ${Array.from({ length: 8 }, (_, i) => `<span class="water-drop${i < water ? ' is-on' : ''}"></span>`).join('')}
+          ${Array.from({ length: goal }, (_, i) => `<span class="water-drop${i < water ? ' is-on' : ''}"></span>`).join('')}
         </div>
         <div class="water-controls">
           <button class="round-btn" type="button" data-action="water-minus" aria-label="Remove one glass of water" ${water <= 0 ? 'disabled' : ''}>${icon('minus')}</button>
-          <button class="round-btn round-btn--accent" type="button" data-action="water-plus" aria-label="Add one glass of water" ${water >= 8 ? 'disabled' : ''}>${icon('plus')}</button>
+          <button class="round-btn round-btn--accent" type="button" data-action="water-plus" aria-label="Add one glass of water" ${water >= goal ? 'disabled' : ''}>${icon('plus')}</button>
         </div>
       </div>
     </div>
@@ -1150,7 +1375,8 @@ function renderStreaks(day, selected) {
   return `<section class="card streaks-card" aria-labelledby="streaks-title">
     ${cardHead('flame', 'STREAKS', 'streaks-title', '<span class="card-meta">days in a row</span>', 'lav')}
     <div class="streak-rows">
-      ${STREAKS.map((streak) => {
+      ${state.streaks.length === 0 ? '<p class="empty-line">No streaks yet. Add your own in Settings.</p>' : ''}
+      ${state.streaks.map((streak) => {
         const days = currentStreak(streak.id, selected.date);
         const logged = Boolean(day.streaks[streak.id]);
         const remaining = Math.max(0, streak.goal - days);
@@ -1166,9 +1392,9 @@ function renderStreaks(day, selected) {
             <span class="streak-unit">${days === 1 ? 'day' : 'days'}</span>
           </div>
           <div class="streak-info">
-            <div class="streak-title">${streak.title}</div>
+            <div class="streak-title">${esc(streak.title)}</div>
             <div class="streak-goal">${goalText}</div>
-            <div class="streak-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${streak.goal}" aria-valuenow="${Math.min(days, streak.goal)}" aria-label="${streak.title} streak">
+            <div class="streak-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${streak.goal}" aria-valuenow="${Math.min(days, streak.goal)}" aria-label="${esc(streak.title)} streak">
               <span style="width:${pct.toFixed(1)}%"></span>
             </div>
           </div>
@@ -1301,11 +1527,11 @@ function renderYear() {
         <p class="year-tagline">Plan less. Live more deliberately. Let the months be chapters, not a race.</p>
       </div>
       <div class="year-goals">
-        ${YEAR_GOALS.map(
+        ${state.yearGoals.map(
           (goal) => `<article class="year-goal">
-            <span class="year-goal-label">${goal.label}</span>
-            <div class="year-goal-value">${goal.value}${goal.unit ? `<span>${goal.unit}</span>` : ''}</div>
-            <p class="year-goal-pace">${goal.pace}</p>
+            <span class="year-goal-label">${esc(goal.label)}</span>
+            <div class="year-goal-value">${esc(goal.value)}${goal.unit ? `<span>${esc(goal.unit)}</span>` : ''}</div>
+            <p class="year-goal-pace">${esc(goal.pace)}</p>
           </article>`,
         ).join('')}
       </div>
@@ -1316,14 +1542,14 @@ function renderYear() {
         <span>January – December 2027</span>
       </div>
       <div class="months-grid">
-        ${MONTHS.map(
+        ${state.months.map(
           (month, i) => `<article class="month-card${i === 0 ? ' is-first' : ''}">
             <div class="month-top">
-              <span class="month-name">${month.name}</span>
+              <span class="month-name">${esc(month.name)}</span>
               <span class="month-num">${pad(i + 1)}</span>
             </div>
-            <h3 class="month-theme">${month.theme}</h3>
-            <p>${month.text}</p>
+            <h3 class="month-theme">${esc(month.theme)}</h3>
+            <p>${esc(month.text)}</p>
           </article>`,
         ).join('')}
       </div>
@@ -1336,12 +1562,16 @@ function renderYear() {
 /* ------------------------------------------------------------------ */
 
 function renderMaps() {
+  const branches = state.mapBranches;
+  const goalCount = branches.reduce((sum, branch) => sum + branch.goals.length, 0);
+  const summary = `${branches.length} branches · ${goalCount} goals`;
+
   return `<div class="view">
     ${pageIntro(
       'GOAL MAP',
       'Where you are headed.',
       'Four branches from one intention. Small goals on each branch keep the big picture close.',
-      `<div class="intro-badge">${icon('map')} 4 branches · 12 goals</div>`,
+      `<div class="intro-badge">${icon('map')} ${summary}</div>`,
     )}
     <section class="card map-board" aria-label="2027 goal map">
       <svg class="map-lines" viewBox="0 0 1200 560" preserveAspectRatio="none" aria-hidden="true">
@@ -1358,20 +1588,20 @@ function renderMaps() {
         <span class="map-center-icon" aria-hidden="true">${icon('spark')}</span>
         <span class="map-center-kicker">NORTH STAR</span>
         <strong>A calmer, stronger year.</strong>
-        <span class="map-center-meta">4 branches · 12 small goals</span>
+        <span class="map-center-meta">${summary}</span>
       </div>
-      ${MAP_BRANCHES.map(
+      ${branches.map(
         (branch) => `<article class="map-branch map-branch--${branch.pos}">
           <div class="map-branch-head">
             ${iconChip(branch.icon, branch.tone)}
-            <h2>${branch.title}</h2>
+            <h2>${esc(branch.title)}</h2>
             <span class="map-pct">${branch.pct}%</span>
           </div>
-          <div class="map-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${branch.pct}" aria-label="${branch.title} progress">
+          <div class="map-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${branch.pct}" aria-label="${esc(branch.title)} progress">
             <span style="width:${branch.pct}%"></span>
           </div>
           <ul class="map-goals">
-            ${branch.goals.map((goal) => `<li>${goal}</li>`).join('')}
+            ${branch.goals.map((goal) => `<li>${esc(goal)}</li>`).join('')}
           </ul>
         </article>`,
       ).join('')}
@@ -1426,6 +1656,319 @@ function renderNotes() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Settings                                                            */
+/* ------------------------------------------------------------------ */
+
+const SETTINGS_LIMITS = { agenda: 12, streak: 8, yearGoal: 6, month: 12, branch: 4, list: 40 };
+const SETTINGS_KEYS = {
+  agenda: 'agenda',
+  streak: 'streaks',
+  yearGoal: 'yearGoals',
+  month: 'months',
+  branch: 'mapBranches',
+  list: 'lists',
+};
+const SETTINGS_PREFIX = {
+  agenda: 'event',
+  streak: 'streak',
+  yearGoal: 'goal',
+  month: 'month',
+  branch: 'branch',
+  list: 'list',
+};
+
+function settingsEditing(kind, id = null) {
+  return Boolean(ui.settingsEdit && ui.settingsEdit.kind === kind && ui.settingsEdit.id === id);
+}
+
+function settingsInput(label, name, value, options = {}) {
+  const { type = 'text', max = 60, min = 0, maxNum = 100, placeholder = '', auto = false, wide = false } = options;
+  const sizeAttrs = type === 'number' ? ` min="${min}" max="${maxNum}" step="1"` : ` maxlength="${max}"`;
+  return `<label class="settings-field${wide ? ' settings-field--wide' : ''}">
+    <span>${label}</span>
+    <input class="settings-input" type="${type}" name="${name}" value="${esc(value)}"${sizeAttrs} placeholder="${esc(placeholder)}"${auto ? ' data-autofocus' : ''}>
+  </label>`;
+}
+
+function settingsArea(label, name, value, options = {}) {
+  const { max = 200, rows = 3, placeholder = '', auto = false } = options;
+  return `<label class="settings-field settings-field--wide">
+    <span>${label}</span>
+    <textarea class="settings-input settings-area" name="${name}" rows="${rows}" maxlength="${max}" placeholder="${esc(placeholder)}"${auto ? ' data-autofocus' : ''}>${esc(value)}</textarea>
+  </label>`;
+}
+
+function settingsForm(kind, id, inputs, submitLabel) {
+  return `<form class="settings-form" data-form="settings-${kind}-${id ? 'edit' : 'add'}"${id ? ` data-id="${esc(id)}"` : ''} autocomplete="off">
+    <div class="settings-fields">${inputs}</div>
+    <div class="settings-form-actions">
+      <button class="mini-add-btn" type="submit">${submitLabel}</button>
+      <button class="icon-btn" type="button" data-action="settings-cancel" aria-label="Cancel" title="Cancel">${icon('x')}</button>
+    </div>
+  </form>`;
+}
+
+function settingsTools(kind, id, label, canDelete = true) {
+  return `<span class="habit-tools">
+    <button class="habit-tool" type="button" data-action="settings-edit" data-kind="${kind}" data-id="${esc(id)}" aria-label="Edit ${esc(label)}" title="Edit">${icon('pen')}</button>
+    ${
+      canDelete
+        ? `<button class="habit-tool habit-tool--danger" type="button" data-action="settings-delete" data-kind="${kind}" data-id="${esc(id)}" aria-label="Delete ${esc(label)}" title="Delete">${icon('trash')}</button>`
+        : ''
+    }
+  </span>`;
+}
+
+function settingsAddButton(kind, label, reachedLimit) {
+  if (reachedLimit) return '';
+  return `<button class="habit-add-trigger" type="button" data-action="settings-add" data-kind="${kind}">${icon('plus')}<span>${esc(label)}</span></button>`;
+}
+
+function settingsRow(main, tools) {
+  return `<div class="settings-row">
+    <span class="settings-row-main">${main}</span>
+    ${tools}
+  </div>`;
+}
+
+function settingsCard(iconName, title, meta, body) {
+  const id = `settings-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  return `<section class="card settings-card" aria-labelledby="${id}">
+    ${cardHead(iconName, title, id, `<span class="card-meta">${meta}</span>`)}
+    ${body}
+  </section>`;
+}
+
+function renderSettings() {
+  const goal = waterGoalValue();
+  const agenda = state.agenda;
+  const streaks = state.streaks;
+  const goals = state.yearGoals;
+  const months = state.months;
+  const branches = state.mapBranches;
+  const lists = state.lists;
+
+  const waterBody = `<div class="settings-water">
+    <label class="settings-field settings-field--num">
+      <span>Glasses per day</span>
+      <input class="settings-input" type="number" name="waterGoal" min="1" max="16" step="1" value="${goal}" data-input="water-goal" aria-label="Water goal in glasses">
+    </label>
+    <p class="settings-hint">The Water card on Today uses this goal. Pick a number from 1 to 16.</p>
+  </div>`;
+
+  const agendaBody = `
+    ${agenda.length ? `<div class="settings-list">${agenda.map((item) =>
+      settingsEditing('agenda', item.id)
+        ? settingsForm('agenda', item.id,
+            settingsInput('Time', 'time', item.time, { type: 'time', auto: true }) +
+            settingsInput('Title', 'title', item.title, { max: 60, placeholder: 'Event name' }) +
+            settingsInput('Detail', 'detail', item.detail, { max: 80, placeholder: 'Place or note', wide: true }) +
+            settingsInput('Duration', 'duration', item.duration, { max: 12, placeholder: '1h' }),
+            'Save event')
+        : settingsRow(
+            `<strong>${esc(item.time)} · ${esc(item.title)}</strong><small>${esc([item.detail, item.duration].filter(Boolean).join(' · '))}</small>`,
+            settingsTools('agenda', item.id, item.title),
+          ),
+    ).join('')}</div>` : '<p class="settings-empty">No events yet. Add your first event to fill Up Next.</p>'}
+    ${settingsEditing('agenda', null) ? settingsForm('agenda', null,
+      settingsInput('Time', 'time', '09:00', { type: 'time', auto: true }) +
+      settingsInput('Title', 'title', '', { max: 60, placeholder: 'Event name' }) +
+      settingsInput('Detail', 'detail', '', { max: 80, placeholder: 'Place or note', wide: true }) +
+      settingsInput('Duration', 'duration', '', { max: 12, placeholder: '1h' }),
+      'Add event') : settingsAddButton('agenda', 'Add event', agenda.length >= SETTINGS_LIMITS.agenda)}
+  `;
+
+  const streaksBody = `
+    ${streaks.length ? `<div class="settings-list">${streaks.map((streak) =>
+      settingsEditing('streak', streak.id)
+        ? settingsForm('streak', streak.id,
+            settingsInput('Streak name', 'title', streak.title, { max: 50, auto: true, placeholder: 'For example: Walk every day' }) +
+            settingsInput('Goal in days', 'goal', streak.goal, { type: 'number', min: 1, maxNum: 365 }),
+            'Save streak')
+        : settingsRow(
+            `<strong>${esc(streak.title)}</strong><small>Goal: ${streak.goal} ${streak.goal === 1 ? 'day' : 'days'}</small>`,
+            settingsTools('streak', streak.id, streak.title),
+          ),
+    ).join('')}</div>` : '<p class="settings-empty">No streaks yet. Add one to track a run of days.</p>'}
+    ${settingsEditing('streak', null) ? settingsForm('streak', null,
+      settingsInput('Streak name', 'title', '', { max: 50, auto: true, placeholder: 'For example: Walk every day' }) +
+      settingsInput('Goal in days', 'goal', '7', { type: 'number', min: 1, maxNum: 365 }),
+      'Add streak') : settingsAddButton('streak', 'Add streak', streaks.length >= SETTINGS_LIMITS.streak)}
+  `;
+
+  const listsBody = `
+    ${lists.length ? `<div class="settings-list">${lists.map((item) =>
+      settingsEditing('list', item.id)
+        ? settingsForm('list', item.id,
+            settingsInput('Task', 'title', item.title, { max: 80, auto: true, placeholder: 'What needs doing?' }) +
+            settingsInput('Due', 'due', item.due, { max: 30, placeholder: 'This week' }),
+            'Save item')
+        : settingsRow(
+            `<strong>${esc(item.title)}</strong><small>${esc(item.due)}</small>`,
+            settingsTools('list', item.id, item.title),
+          ),
+    ).join('')}</div>` : '<p class="settings-empty">The Life Admin list is empty.</p>'}
+    ${settingsEditing('list', null) ? settingsForm('list', null,
+      settingsInput('Task', 'title', '', { max: 80, auto: true, placeholder: 'What needs doing?' }) +
+      settingsInput('Due', 'due', '', { max: 30, placeholder: 'This week' }),
+      'Add item') : settingsAddButton('list', 'Add item', lists.length >= SETTINGS_LIMITS.list)}
+  `;
+
+  const goalsBody = `
+    ${goals.length ? `<div class="settings-list">${goals.map((goalItem) =>
+      settingsEditing('yearGoal', goalItem.id)
+        ? settingsForm('yearGoal', goalItem.id,
+            settingsInput('Label', 'label', goalItem.label, { max: 24, auto: true, placeholder: 'READ MORE' }) +
+            settingsInput('Number or value', 'value', goalItem.value, { max: 12, placeholder: '24' }) +
+            settingsInput('Unit', 'unit', goalItem.unit, { max: 16, placeholder: 'books' }) +
+            settingsInput('Pace', 'pace', goalItem.pace, { max: 40, placeholder: '2 books a month', wide: true }),
+            'Save goal')
+        : settingsRow(
+            `<strong>${esc(goalItem.label)} · ${esc(goalItem.value)}${goalItem.unit ? ` ${esc(goalItem.unit)}` : ''}</strong><small>${esc(goalItem.pace)}</small>`,
+            settingsTools('yearGoal', goalItem.id, goalItem.label),
+          ),
+    ).join('')}</div>` : '<p class="settings-empty">No year goals yet.</p>'}
+    ${settingsEditing('yearGoal', null) ? settingsForm('yearGoal', null,
+      settingsInput('Label', 'label', '', { max: 24, auto: true, placeholder: 'READ MORE' }) +
+      settingsInput('Number or value', 'value', '', { max: 12, placeholder: '24' }) +
+      settingsInput('Unit', 'unit', '', { max: 16, placeholder: 'books' }) +
+      settingsInput('Pace', 'pace', '', { max: 40, placeholder: '2 books a month', wide: true }),
+      'Add goal') : settingsAddButton('yearGoal', 'Add goal', goals.length >= SETTINGS_LIMITS.yearGoal)}
+  `;
+
+  const monthsBody = `<div class="settings-list">${months.map((month) =>
+    settingsEditing('month', month.id)
+      ? settingsForm('month', month.id,
+          settingsInput('Month', 'name', month.name, { max: 20, auto: true }) +
+          settingsInput('Theme', 'theme', month.theme, { max: 30, placeholder: 'Reset and root' }) +
+          settingsArea('Plan for the month', 'text', month.text, { max: 160, rows: 2 }),
+          'Save month')
+      : settingsRow(
+          `<strong>${esc(month.name)} · ${esc(month.theme)}</strong><small>${esc(month.text)}</small>`,
+          settingsTools('month', month.id, month.name, false),
+        ),
+  ).join('')}</div>`;
+
+  const branchesBody = `<div class="settings-list">${branches.map((branch) =>
+    settingsEditing('branch', branch.id)
+      ? settingsForm('branch', branch.id,
+          settingsInput('Branch name', 'title', branch.title, { max: 40, auto: true }) +
+          settingsInput('Progress %', 'pct', branch.pct, { type: 'number', min: 0, maxNum: 100 }) +
+          settingsArea('Small goals (one per line, up to 4)', 'goals', branch.goals.join('\n'), { max: 260, rows: 4, placeholder: 'Sleep seven hours or more' }),
+          'Save branch')
+      : settingsRow(
+          `<strong>${esc(branch.title)} · ${branch.pct}%</strong><small>${esc(branch.goals.join(' · ') || 'No small goals yet')}</small>`,
+          settingsTools('branch', branch.id, branch.title, false),
+        ),
+  ).join('')}</div>`;
+
+  return `<div class="view settings-view">
+    ${pageIntro(
+      'SETTINGS',
+      'Make it yours.',
+      'Change the sample content or add your own schedule, streaks, goals, months, map branches and lists. Everything saves to this browser.',
+      `<div class="intro-badge">${icon('settings')} ${agenda.length} events · ${streaks.length} streaks</div>`,
+    )}
+    <div class="settings-layout">
+      ${settingsCard('droplet', 'WATER GOAL', `${goal} glasses`, waterBody)}
+      ${settingsCard('clock', 'UP NEXT SCHEDULE', `${agenda.length}/${SETTINGS_LIMITS.agenda}`, agendaBody)}
+      ${settingsCard('flame', 'STREAKS', `${streaks.length}/${SETTINGS_LIMITS.streak}`, streaksBody)}
+      ${settingsCard('lists', 'LIFE ADMIN', `${lists.length} items`, listsBody)}
+      ${settingsCard('spark', '2027 GOALS', `${goals.length}/${SETTINGS_LIMITS.yearGoal}`, goalsBody)}
+      ${settingsCard('year', '2027 MONTHS', '12 chapters', monthsBody)}
+      ${settingsCard('map', 'GOAL MAP BRANCHES', `${branches.length} branches`, branchesBody)}
+    </div>
+  </div>`;
+}
+
+function handleSettingsForm(kind, form) {
+  const id = form.dataset.id || null;
+  const field = (name) => {
+    const el = form.elements.namedItem(name);
+    return el && typeof el.value === 'string' ? el.value.trim() : '';
+  };
+  const focusOn = (name) => form.elements.namedItem(name)?.focus();
+
+  let values;
+
+  if (kind === 'agenda') {
+    const title = field('title');
+    if (!title) return focusOn('title');
+    const time = field('time');
+    values = {
+      time: /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : '09:00',
+      title: title.slice(0, 60),
+      detail: field('detail').slice(0, 80),
+      duration: field('duration').slice(0, 12),
+    };
+  } else if (kind === 'streak') {
+    const title = field('title');
+    if (!title) return focusOn('title');
+    const goal = Number(field('goal'));
+    values = {
+      title: title.slice(0, 50),
+      goal: clamp(field('goal') !== '' && Number.isFinite(goal) ? Math.round(goal) : 7, 1, 365),
+    };
+  } else if (kind === 'yearGoal') {
+    const label = field('label');
+    const value = field('value');
+    if (!label) return focusOn('label');
+    if (!value) return focusOn('value');
+    values = {
+      label: label.slice(0, 24),
+      value: value.slice(0, 12),
+      unit: field('unit').slice(0, 16),
+      pace: field('pace').slice(0, 40),
+    };
+  } else if (kind === 'month') {
+    const name = field('name');
+    if (!name) return focusOn('name');
+    values = { name: name.slice(0, 20), theme: field('theme').slice(0, 30), text: field('text').slice(0, 160) };
+  } else if (kind === 'branch') {
+    const title = field('title');
+    if (!title) return focusOn('title');
+    const pct = Number(field('pct'));
+    values = {
+      title: title.slice(0, 40),
+      pct: clamp(field('pct') !== '' && Number.isFinite(pct) ? Math.round(pct) : 0, 0, 100),
+      goals: field('goals')
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .slice(0, 4)
+        .map((line) => line.slice(0, 60)),
+    };
+  } else if (kind === 'list') {
+    const title = field('title');
+    if (!title) return focusOn('title');
+    values = { title: title.slice(0, 80), due: field('due').slice(0, 30) };
+  } else {
+    return;
+  }
+
+  const list = state[SETTINGS_KEYS[kind]];
+  let savedId = id;
+
+  if (id) {
+    const item = list.find((entry) => entry.id === id);
+    if (!item) {
+      ui.settingsEdit = null;
+      saveAndRender({ focus: null });
+      return;
+    }
+    Object.assign(item, values);
+  } else {
+    if (list.length >= SETTINGS_LIMITS[kind]) return;
+    const used = new Set(list.map((entry) => entry.id));
+    savedId = uniqueId(used, `${SETTINGS_PREFIX[kind]}-${Date.now().toString(36)}`);
+    list.push({ id: savedId, ...(kind === 'list' ? { done: false } : {}), ...values });
+  }
+
+  ui.settingsEdit = null;
+  saveAndRender({ focus: `[data-action="settings-edit"][data-kind="${kind}"][data-id="${CSS.escape(savedId)}"]` });
+}
+
+/* ------------------------------------------------------------------ */
 /* Events                                                              */
 /* ------------------------------------------------------------------ */
 
@@ -1445,6 +1988,7 @@ function handleAction(action, id, target) {
       ui.addingTask = false;
       ui.addingHabit = false;
       ui.editingHabit = null;
+      ui.settingsEdit = null;
       render({ focus: `#tab-${view}` });
       window.scrollTo({ top: 0, behavior: 'auto' });
       return;
@@ -1529,7 +2073,7 @@ function handleAction(action, id, target) {
 
     case 'water-plus': {
       const day = editSelectedDay();
-      if (day.water >= 8) return;
+      if (day.water >= waterGoalValue()) return;
       day.water += 1;
       break;
     }
@@ -1563,7 +2107,7 @@ function handleAction(action, id, target) {
     }
 
     case 'log-streak': {
-      if (!STREAKS.some((streak) => streak.id === id)) return;
+      if (!state.streaks.some((streak) => streak.id === id)) return;
       const day = editSelectedDay();
       if (day.streaks[id]) return;
       day.streaks[id] = true;
@@ -1573,6 +2117,50 @@ function handleAction(action, id, target) {
     case 'delete-note':
       state.notes = state.notes.filter((note) => note.id !== id);
       break;
+
+    case 'settings-add':
+      ui.settingsEdit = { kind: target.dataset.kind, id: null };
+      render({ focus: '[data-autofocus]' });
+      return;
+
+    case 'settings-edit':
+      ui.settingsEdit = { kind: target.dataset.kind, id };
+      render({ focus: '[data-autofocus]' });
+      return;
+
+    case 'settings-cancel': {
+      const kind = ui.settingsEdit?.kind;
+      const editId = ui.settingsEdit?.id ?? null;
+      ui.settingsEdit = null;
+      render({
+        focus: editId
+          ? `[data-action="settings-edit"][data-kind="${kind}"][data-id="${CSS.escape(editId)}"]`
+          : `[data-action="settings-add"][data-kind="${kind}"]`,
+      });
+      return;
+    }
+
+    case 'settings-delete': {
+      const kind = target.dataset.kind;
+      const key = SETTINGS_KEYS[kind];
+      const list = key ? state[key] : null;
+      const item = list?.find((entry) => entry.id === id);
+      if (!item) return;
+      const name = item.title ?? item.label ?? '';
+      const message =
+        kind === 'streak'
+          ? `Delete the streak "${name}"? All its logged days will be removed.`
+          : `Delete "${name}"?`;
+      if (!window.confirm(message)) return;
+      state[key] = list.filter((entry) => entry.id !== id);
+      if (kind === 'streak') {
+        for (const day of Object.values(state.days)) {
+          if (day && typeof day === 'object' && day.streaks && typeof day.streaks === 'object') delete day.streaks[id];
+        }
+      }
+      if (ui.settingsEdit?.kind === kind && ui.settingsEdit?.id === id) ui.settingsEdit = null;
+      break;
+    }
 
     case 'install-app': {
       if (!installPrompt || isStandalone()) return;
@@ -1598,6 +2186,7 @@ function handleAction(action, id, target) {
       ui.addingTask = false;
       ui.addingHabit = false;
       ui.editingHabit = null;
+      ui.settingsEdit = null;
       ui.noteDraft = '';
       saveAndRender({ focus: null, enter: true });
       return;
@@ -1647,6 +2236,14 @@ app.addEventListener('change', async (event) => {
     setSelectedDay(el.value);
     return;
   }
+  if (el.matches('[data-input="water-goal"]')) {
+    const value = Number(el.value);
+    state.waterGoal = clamp(Number.isFinite(value) && el.value !== '' ? Math.round(value) : DEFAULT_WATER_GOAL, 1, 16);
+    saveState();
+    updateSaveStatus();
+    render({ focus: '[data-input="water-goal"]' });
+    return;
+  }
   if (!el.matches('[data-input="import-file"]')) return;
 
   const file = el.files?.[0];
@@ -1664,7 +2261,15 @@ app.addEventListener('change', async (event) => {
 
 app.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
-  if (ui.editingHabit) {
+  if (ui.settingsEdit) {
+    const { kind, id } = ui.settingsEdit;
+    ui.settingsEdit = null;
+    render({
+      focus: id
+        ? `[data-action="settings-edit"][data-kind="${kind}"][data-id="${CSS.escape(id)}"]`
+        : `[data-action="settings-add"][data-kind="${kind}"]`,
+    });
+  } else if (ui.editingHabit) {
     const id = ui.editingHabit;
     ui.editingHabit = null;
     render({ focus: `[data-action="edit-habit"][data-id="${CSS.escape(id)}"]` });
@@ -1680,6 +2285,13 @@ app.addEventListener('keydown', (event) => {
 app.addEventListener('submit', (event) => {
   const form = event.target;
   if (!(form instanceof HTMLFormElement)) return;
+
+  const settingsMatch = form.dataset.form?.match(/^settings-(agenda|streak|yearGoal|month|branch|list)-(add|edit)$/);
+  if (settingsMatch) {
+    event.preventDefault();
+    handleSettingsForm(settingsMatch[1], form);
+    return;
+  }
 
   if (form.dataset.form === 'task') {
     event.preventDefault();
@@ -1771,6 +2383,7 @@ function refreshAtMidnight() {
       ui.addingTask = false;
       ui.addingHabit = false;
       ui.editingHabit = null;
+      ui.settingsEdit = null;
       render({ focus: null });
     }
     refreshAtMidnight();

@@ -1,0 +1,158 @@
+# Nightgarden
+
+A calm, dark daily planner. It tracks your tasks, habits, streaks, water, sleep and notes. A small garden grows as you check off your habits.
+
+**Live app:** https://another-planner-wwa7k2.freebuff.site
+
+> The web address still contains the first project name (`another-planner-wwa7k2`). That is only the host name. The app itself is Nightgarden.
+
+| Today (440 px) | Week (440 px) |
+| --- | --- |
+| ![Today tab](screenshots/today-440.png) | ![Week tab](screenshots/week-440.png) |
+
+---
+
+## What the app does
+
+Nightgarden is one page with five tabs.
+
+| Tab | What it shows |
+| --- | --- |
+| **Today** | Your day at a glance. This is the main workspace. |
+| **Week** | Stats for the last 7 days: habit check-ins, habit rate, sleep average, open items, a 7-day rhythm board and a short insight. |
+| **2027** | The year ahead: three big goals and twelve monthly chapters, each with a theme and a small plan. |
+| **Maps** | A goal map with one "North Star" in the center and four branches (health, work, home and money, people and adventure). Each branch shows progress and three small goals. |
+| **Notes** | A quick note box and a list of saved notes with date and tag. You can delete a note. |
+
+### Today tab, card by card
+
+- **Date header** - the real local date, the day number of the year, days left, a round progress ring and a bar for the year. Use the arrows or the date picker to look at another day. Future days are blocked.
+- **Up Next** - a small demo schedule for the day, with the next event marked.
+- **Today's Plan** - your task list for the day. You can add a task, tick it off, delete it, and write a short line note for the day.
+- **Life Admin** - a longer to-do list with due labels (for example "This week"). Items stay until you tick them off.
+- **Water** - a glass that fills as you log cups. The goal is 8 cups. Use plus and minus.
+- **Sleep** - hours slept for the night, with plus and minus, and a small bar chart of the last 7 nights.
+- **Your Garden** - one plant for each habit. An unchecked habit is a small sprout. A checked habit grows into a flower. Click a plant to check or uncheck its habit.
+- **Habits** - the habit list with a 7-day dot row for each habit, a 7-day rate and an "Add habit" button. You can rename and delete habits you add yourself. The four starter habits are fixed.
+- **Streaks** - two streaks ("No scrolling in bed" and "No sugar on weekdays") with a "Log today" button.
+
+### Saving, backup and extras
+
+- **Per-day saving.** Each day has its own record. Progress for a day is saved in your browser and stays when you come back.
+- **Save status.** The footer shows "Not saved yet." or "Saved" and updates as you change things.
+- **Export backup.** Downloads a JSON file named `nightgarden-backup-YYYY-MM-DD.json`.
+- **Import backup.** Reads a backup file, checks the task list, list items and notes, then replaces your data. If the file is bad or the screen cannot render, your current data is kept.
+- **Install app.** On browsers that support it, an "Install app" button appears. Nightgarden then runs as an installable app (PWA) and works offline after the first visit.
+- **Reset demo.** Clears your changes and puts the sample data back.
+- **Reduced motion.** If your system asks for less motion, the app turns off its entry and garden animations.
+- **One look.** Dark glass cards, lavender and cream accents, a black and navy background, and a narrow layout that fits a phone at 440 px.
+
+---
+
+## Run locally
+
+You need [Node.js](https://nodejs.org/) 22 or newer.
+
+```bash
+npm install        # install the build tool (Vite). The app has no runtime packages.
+npm run dev        # start the dev server at http://127.0.0.1:5173
+npm run build      # write the production site to dist/ (also writes dist/sw.js)
+npm run preview    # serve the built dist/ folder at http://127.0.0.1:4173
+```
+
+Your data lives in the browser, so dev, preview and the live site each keep their own copy.
+
+---
+
+## Project map: what is what
+
+```text
+nightgarden/
+├── index.html                  Page shell: title, metas, manifest link, script tag
+├── package.json                Name, scripts (dev, build, preview), Vite version
+├── package-lock.json           Exact locked versions for npm install
+├── vite.config.js              Build config + plugin that writes the offline service worker
+├── worker/index.js             Tiny host worker: serves the built files
+├── freebuff-site.json          Hosting manifest for the live site
+├── site-id.txt                 Id of the live site (used for redeploys)
+├── public/                     Files copied to dist/ as they are
+│   ├── favicon.svg             Small icon for the browser tab
+│   ├── manifest.webmanifest    App name, colors and icons for the installable app
+│   └── icons/
+│       ├── icon-192.png        Home screen icon (small)
+│       └── icon-512.png        Home screen icon (large)
+├── src/
+│   ├── main.js                 All app logic and markup in one file
+│   ├── styles.css              All styles: glass cards, layout, garden, motion
+│   └── assets/fonts/           Local font files (Barlow Condensed, Manrope)
+├── screenshots/
+│   ├── today-440.png           Today tab at 440 px
+│   └── week-440.png            Week tab at 440 px
+├── .gitignore                  Skips node_modules, dist, .freebuff, .cloud-attachments
+└── README.md                   This file
+```
+
+### File by file
+
+| File | What it is |
+| --- | --- |
+| `index.html` | The single HTML page. Sets the title "Nightgarden", the description, the dark theme color, the mobile app metas and the icons, then loads `src/main.js`. The app draws everything else. |
+| `src/main.js` | The whole app, with no framework. It holds the starter data, the store, the five view builders, the click and form handlers, backup export and import, and the install button. |
+| `src/styles.css` | The whole look. CSS variables for colors, glass card styles, grid and phone layout, garden plant styles, screen-entry animations and the reduced-motion rules at the end. |
+| `src/assets/fonts/` | The two bundled fonts. Vite copies them into `dist/assets` with hashed names. The app does not load fonts from the internet. |
+| `public/favicon.svg` | The tab icon: the lavender flower mark. |
+| `public/manifest.webmanifest` | Tells the browser the app name (Nightgarden), its colors and its icons, so it can be installed. |
+| `public/icons/` | The 192 px and 512 px PNG icons for the installed app. |
+| `vite.config.js` | Builds the site with Vite. Its small plugin `offlineServiceWorker()` runs after the build and writes `dist/sw.js`. The service worker stores every file of that build in a cache named with a short build hash. Page loads ask the network first and fall back to the cached page when offline. Other files come from the cache first. A new build makes a new cache and removes the old ones. |
+| `worker/index.js` | The host worker. For every request it asks the host to return the matching file from `dist/` (`env.ASSETS.fetch(request)`). |
+| `freebuff-site.json` | Tells the host where the worker is, which folder holds the built site (`dist`), and that this is a single-page app, so unknown paths fall back to `index.html`. It does not contain the site id. |
+| `site-id.txt` | The id of the deployed site. A deploy needs it. It is not a secret, and the app never reads it. |
+| `screenshots/` | Pictures used in this README. Both are taken at 440 px width with reduced motion on. |
+
+### Main parts of `src/main.js`
+
+- **Defaults and demo data** - the tab list, the four starter habits (`move`, `read`, `phone`, `plan`), the sample schedule, year goals, month chapters, map branches, the Life Admin list and sample tasks.
+- **Date helpers** - build and read `YYYY-MM-DD` day keys, add days, find the day of the year and the days until a date. Today is always the real local date.
+- **Storage** - one JSON record in `localStorage` under the key `another-planner-v2`. It holds `habits`, `days` (one entry per date), `lists`, `notes` and `savedAt`. If the browser blocks storage, the footer shows a warning instead of crashing.
+- **View builders** - `renderToday`, `renderWeek`, `renderYear`, `renderMaps`, `renderNotes`. `render()` puts the top bar, the active view and the footer into the page and keeps keyboard focus in the right place.
+- **Garden** - `gardenPlant()` draws one SVG plant. `renderGarden()` maps one plant to each habit.
+- **Actions** - one click listener and one submit listener read the `data-action` and `data-form` values, update the state, then redraw.
+- **Backup** - `exportBackup()` downloads the JSON file. `importBackup()` checks the file shape and the list, task and note items before it saves. If anything is wrong, it alerts the user and keeps the current data.
+- **Install and offline** - listens for `beforeinstallprompt` to show the "Install app" button, and registers the built service worker in production only.
+
+---
+
+## Data and backups
+
+- **Where the data is:** only in this browser, in `localStorage`. There is no account, no server database and no tracking.
+- **Per day:** tasks, the day note, water, sleep and habit check-offs belong to that date. The habit list, Life Admin list and notes are shared across days.
+- **Backup format:** a JSON file with this shape:
+
+  ```json
+  { "app": "another-planner", "version": 2, "exportedAt": "...", "data": { ... } }
+  ```
+
+  The name `another-planner` inside the file and in the storage key is kept on purpose from the app's first name. Old backups and old saved data still work after the rename to Nightgarden.
+- **Reset:** "Reset demo" clears the saved record and restores the sample data.
+
+---
+
+## How it is hosted
+
+The live app runs on Freebuff Sites (Cloudflare):
+
+1. `npm run build` writes the site and `dist/sw.js` to `dist/`.
+2. A deploy uploads `dist/` plus the worker and manifest from `freebuff-site.json` to the site named in `site-id.txt`.
+3. The host serves every file through the worker, which hands the request to the static files.
+
+The site id and web address still carry the old name `another-planner-wwa7k2`. Renaming the site would change the address, so it was left as it is.
+
+---
+
+## Tech
+
+- Plain HTML, CSS and modern JavaScript (ES modules). No UI framework, no runtime packages.
+- [Vite](https://vite.dev/) 8 as the only dev tool: dev server and production build.
+- Inline SVG for all icons and the garden plants.
+- Self-hosted fonts: Barlow Condensed and Manrope.
+- Web app manifest plus a generated service worker for install and offline use.

@@ -1,20 +1,20 @@
 # Nightgarden
 
-A calm, dark night-ritual planner. Other planners are for mornings; this one is for nights. It tracks your tasks, habits, streaks, water, sleep and notes, and a small garden grows as you check off your habits. A star field, a slow aurora and the moon sit behind the cards. No account. No cloud. Your data stays here.
+A calm, dark night-ritual planner. Other planners are for mornings; this one is for nights. It tracks your tasks, habits, streaks, water, sleep and notes, keeps your monthly budget and reading list, and a small garden grows as you check off your habits. A star field, a slow aurora and the moon sit behind the cards. No account. No cloud. Your data stays here.
 
 **Live app:** https://another-planner-wwa7k2.freebuff.site
 
 > The web address still contains the first project name (`another-planner-wwa7k2`). That is only the host name. The app itself is Nightgarden.
 
-| Today (440 px) | Week (440 px) | Settings (440 px) |
-| --- | --- | --- |
-| ![Today tab](screenshots/today-440.png) | ![Week tab](screenshots/week-440.png) | ![Settings tab](screenshots/settings-440.png) |
+| Today (440 px) | Week (440 px) | Life (440 px) | Settings (440 px) |
+| --- | --- | --- | --- |
+| ![Today tab](screenshots/today-440.png) | ![Week tab](screenshots/week-440.png) | ![Life tab](screenshots/life-440.png) | ![Settings tab](screenshots/settings-440.png) |
 
 ---
 
 ## What the app does
 
-Nightgarden is one page with six tabs.
+Nightgarden is one page with seven tabs.
 
 | Tab | What it shows |
 | --- | --- |
@@ -22,6 +22,7 @@ Nightgarden is one page with six tabs.
 | **Week** | Stats for the last 7 days: habit check-ins, habit rate, sleep average, open items, a 7-day rhythm board and a short insight. |
 | **2027** | The year ahead: three big goals and twelve monthly chapters, each with a theme and a small plan. |
 | **Maps** | A goal map with one "North Star" in the center and four branches (health, work, home and money, people and adventure). Each branch shows progress and three small goals. |
+| **Life** | A monthly budget and a reading list, side by side. |
 | **Notes** | A quick note box and a list of saved notes with date and tag. You can delete a note. |
 | **Settings** | Your own content editor. Set the water goal, choose the Effects mode (Full or Calm), manage habits (add, rename, delete any habit), edit note tags, and add, edit or delete schedule events, streaks, year goals, monthly chapters, goal-map branches and Life Admin items. |
 
@@ -45,6 +46,7 @@ Nightgarden is one page with six tabs.
 - **Export backup.** Downloads a JSON file named `nightgarden-backup-YYYY-MM-DD.json`.
 - **Import backup.** Reads a backup file, checks the task list, list items and notes, then replaces your data. If the file is bad or the screen cannot render, your current data is kept.
 - **Install app.** On browsers that support it, an "Install app" button appears. Nightgarden then runs as an installable app (PWA) and works offline after the first visit.
+- **Life tab.** Two cards for daily life outside the nightly routine. The **Budget** card tracks this month's spending against a monthly limit you set. It shows what you spent, how much is left (or how much you are over), a progress bar, and a list of expenses with a name, an amount and a category (Food, Home, Transport, Fun, Health, Other). You can add and delete expenses. The **Reading list** card holds books with title, optional author and one of three states: To read, Reading, Finished. Tap the circle to mark a book finished or not read, and tap the label to move a book between To read and Reading. You can add and delete books.
 - **Settings tab.** Edit all the content that starts as sample data: habits (add up to 12, rename or delete any habit), note tags, schedule events (time, title, detail, duration), streaks (name, goal in days), 2027 goals, the twelve 2027 month chapters, the four goal-map branches (title, progress %, up to four small goals) and Life Admin items. You can add and delete events, streaks, goals and list items, and edit months, branches and note tags. The water goal and the Effects mode are set here too. Every change is saved right away. Deleting a habit removes its check-ins on every day, and the garden grows one plant for each remaining habit.
 - **Night sky.** Behind the cards there is a quiet canvas sky: a star field, an aurora, a moon in its real phase for the selected day, and now and then a shooting star. In the Full Effects mode, stars drift a little and a soft pollen trail follows your taps. On phones with low memory or with data saver on, the sky draws fewer stars and uses less power.
 - **Effects setting.** In Settings, the EFFECTS card switches between Full and Calm. Full draws all the stars, the aurora, shooting stars and pollen. Calm keeps a small, still star field and turns off drift, shooting stars and pollen.
@@ -94,6 +96,7 @@ nightgarden/
 ├── screenshots/
 │   ├── today-440.png           Today tab at 440 px (night sky, water and sleep buttons)
 │   ├── week-440.png            Week tab at 440 px
+│   ├── life-440.png            Life tab at 440 px (budget and reading list)
 │   └── settings-440.png        Settings tab at 440 px (Effects card at the top)
 ├── .gitignore                  Skips node_modules, dist, .freebuff, .cloud-attachments
 └── README.md                   This file
@@ -115,16 +118,17 @@ nightgarden/
 | `worker/index.js` | The host worker. For every request it asks the host to return the matching file from `dist/` (`env.ASSETS.fetch(request)`). |
 | `freebuff-site.json` | Tells the host where the worker is, which folder holds the built site (`dist`), and that this is a single-page app, so unknown paths fall back to `index.html`. It does not contain the site id. |
 | `site-id.txt` | The id of the deployed site. A deploy needs it. It is not a secret, and the app never reads it. |
-| `screenshots/` | Pictures used in this README. All are taken at 440 px width with reduced motion on, so the cards show their final state. They show the night sky, the Effects card in Settings, and the plus and minus buttons on the water and sleep cards. |
+| `screenshots/` | Pictures used in this README. All are taken at 440 px width with reduced motion on, so the cards show their final state. They show the night sky, the Life tab with its budget and reading list, the Effects card in Settings, and the plus and minus buttons on the water and sleep cards. |
 
 ### Main parts of `src/main.js`
 
 - **Defaults and demo data** - the tab list, the four starter habits (`move`, `read`, `phone`, `plan`), the sample schedule, year goals, month chapters, map branches, the Life Admin list and sample tasks.
 - **Date helpers** - build and read `YYYY-MM-DD` day keys, add days, find the day of the year and the days until a date. Today is always the real local date.
-- **Storage** - one JSON record in `localStorage` under the key `another-planner-v2`. It holds `habits`, `days` (one entry per date), `lists`, `notes`, `agenda`, `streaks`, `yearGoals`, `months`, `mapBranches`, `waterGoal`, `effects` and `savedAt`. If the browser blocks storage, the footer shows a warning instead of crashing.
-- **Content checks** - the `normalize...` helpers check each editable part (`agenda`, `streaks`, `yearGoals`, `months`, `mapBranches`, `waterGoal`, `effects`). Saved data skips bad items. Backup import is strict and rejects a bad file. Old saved data and old backup files do not have these fields, so they load the starting content.
-- **View builders** - `renderToday`, `renderWeek`, `renderYear`, `renderMaps`, `renderNotes`, `renderSettings`. `render()` puts the top bar, the active view and the footer into the page and keeps keyboard focus in the right place.
+- **Storage** - one JSON record in `localStorage` under the key `another-planner-v2`. It holds `habits`, `days` (one entry per date), `lists`, `notes`, `agenda`, `streaks`, `yearGoals`, `months`, `mapBranches`, `waterGoal`, `effects`, `budget`, `reading` and `savedAt`. If the browser blocks storage, the footer shows a warning instead of crashing.
+- **Content checks** - the `normalize...` helpers check each editable part (`agenda`, `streaks`, `yearGoals`, `months`, `mapBranches`, `waterGoal`, `effects`, `budget`, `reading`). Saved data skips bad items. Backup import is strict and rejects a bad file. Old saved data and old backup files do not have these fields, so they load the starting content.
+- **View builders** - `renderToday`, `renderWeek`, `renderYear`, `renderMaps`, `renderLife` (budget and reading list), `renderNotes`, `renderSettings`. `render()` puts the top bar, the active view and the footer into the page and keeps keyboard focus in the right place.
 - **Settings** - `renderSettings()` draws one card for each editable part. Add and edit forms open in place and close on Save or Escape. `handleSettingsForm()` checks the fields, saves, and the view redraws. Deleting a habit removes its check-ins from every day, and deleting a streak removes its logged days. A saved habit list can be empty: only missing or bad habit data gets the starter habits back.
+- **Life view** - `renderLife()` draws the Budget card (`renderBudget`) and the Reading list card (`renderReading`). Budget lines carry a month key (`YYYY-MM`), so the card shows only this month's spending. The `expense` and `book` forms add items, and the `delete-expense`, `toggle-book`, `cycle-book` and `delete-book` actions update them.
 - **Night ritual** - `renderRitual()` draws the "Close the day" card. It reuses the normal habit, water and sleep actions, saves the one line through the day note, and `tomorrowFirstTask()` reads the next day's first task. The "tomorrow first task" form (`data-form="ritual-tomorrow"`) adds or renames that task.
 - **Water and sleep cards** - `renderWater()` and `renderSleep()` draw both cards on Today with their own plus and minus buttons, separate from the ritual. Water goes up to the goal from Settings (1 to 16 glasses). Sleep goes from 0 to 12 hours in 30-minute steps. Each button disables at its limit.
 - **Night sky and effects** - `mountNightSky()` runs the canvas sky. The saved record holds `effects` (`full` or `calm`). The Settings EFFECTS card (`data-action="set-effects"`) changes it, and `render()` passes the chosen day and mode to `nightSky.update()`. `motionIsReduced()` returns true for Calm or for the system reduced-motion setting, and stops the card reveal and the sky motion.

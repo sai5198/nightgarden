@@ -55,6 +55,10 @@ const ICONS = {
     '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/>',
   settings:
     '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
+  wallet:
+    '<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M5 6V5a2 2 0 0 1 2-2h9a1 1 0 0 1 1 1v2M16 14.5h2"/>',
+  book:
+    '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z"/><path d="M8 8h7M8 12h5"/>',
 };
 
 function icon(name) {
@@ -70,6 +74,7 @@ const TABS = [
   { id: 'week', label: 'Week', icon: 'week' },
   { id: 'year', label: '2027', icon: 'year' },
   { id: 'maps', label: 'Maps', icon: 'map' },
+  { id: 'life', label: 'Life', icon: 'heart' },
   { id: 'notes', label: 'Notes', icon: 'notes' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
 ];
@@ -168,6 +173,15 @@ const SAMPLE_TASKS = [
   { id: 'task-4', title: 'Dinner with friends', detail: '2h · Nori, 7:30 pm', done: false },
 ];
 
+const DEFAULT_BUDGET_LIMIT = 1500;
+const BUDGET_CATEGORIES = ['Food', 'Home', 'Transport', 'Fun', 'Health', 'Other'];
+
+const DEFAULT_READING = [
+  { id: 'book-1', title: 'The Creative Act', author: 'Rick Rubin', status: 'reading' },
+  { id: 'book-2', title: 'Four Thousand Weeks', author: 'Oliver Burkeman', status: 'to-read' },
+  { id: 'book-3', title: 'Atomic Habits', author: 'James Clear', status: 'finished' },
+];
+
 /* ------------------------------------------------------------------ */
 /* Dates                                                               */
 /* ------------------------------------------------------------------ */
@@ -177,6 +191,10 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 function dayKey(date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function monthKey(date) {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}`;
 }
 
 function appNow(now = new Date()) {
@@ -263,6 +281,23 @@ function defaultNotes(now) {
   ];
 }
 
+function defaultBudget(now = appNow()) {
+  const month = monthKey(now);
+  return {
+    limit: DEFAULT_BUDGET_LIMIT,
+    items: [
+      { id: 'expense-1', title: 'Groceries', amount: 84.2, category: 'Food', month },
+      { id: 'expense-2', title: 'Train pass', amount: 49, category: 'Transport', month },
+      { id: 'expense-3', title: 'Movie night', amount: 24, category: 'Fun', month },
+      { id: 'expense-4', title: 'New notebook', amount: 18.5, category: 'Other', month },
+    ],
+  };
+}
+
+function defaultReading() {
+  return clone(DEFAULT_READING);
+}
+
 // First-run demo: sample progress for today plus six days of habit and
 // sleep history. Days after this start empty until the user adds to them.
 function seedState(now = appNow()) {
@@ -305,6 +340,8 @@ function seedState(now = appNow()) {
     mapBranches: defaultMapBranches(),
     waterGoal: DEFAULT_WATER_GOAL,
     effects: 'full',
+    budget: defaultBudget(now),
+    reading: defaultReading(),
     savedAt: null,
   };
 }
@@ -322,6 +359,8 @@ function emptyState(now = appNow()) {
     yearGoals: [],
     months: initial.months.map((month) => ({ ...month, theme: '', text: '' })),
     mapBranches: initial.mapBranches.map((branch) => ({ ...branch, pct: 0, goals: [] })),
+    budget: { limit: DEFAULT_BUDGET_LIMIT, items: [] },
+    reading: [],
     savedAt: null,
   };
 }
@@ -582,6 +621,85 @@ function normalizeNotes(raw, strict) {
   return notes;
 }
 
+// Budget: monthly limit and spending lines for a month (YYYY-MM).
+function normalizeBudget(raw, strict) {
+  if (raw === undefined) return defaultBudget();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return strict ? null : defaultBudget();
+
+  let limit = DEFAULT_BUDGET_LIMIT;
+  if (raw.limit !== undefined) {
+    const value = Number(raw.limit);
+    if (!Number.isFinite(value) || value <= 0) {
+      if (strict) return null;
+    } else {
+      limit = clamp(Math.round(value), 1, 10000000);
+    }
+  }
+
+  if (raw.items !== undefined && !Array.isArray(raw.items)) return strict ? null : { limit, items: [] };
+  const source = Array.isArray(raw.items) ? raw.items : [];
+  const items = [];
+  const used = new Set();
+
+  for (let index = 0; index < source.length; index += 1) {
+    const item = source[index];
+    const amount = Number(item?.amount);
+    const valid =
+      item &&
+      typeof item === 'object' &&
+      !Array.isArray(item) &&
+      typeof item.title === 'string' &&
+      item.title.trim() &&
+      Number.isFinite(amount) &&
+      amount > 0;
+    if (!valid) {
+      if (strict) return null;
+      continue;
+    }
+    let id = typeof item.id === 'string' ? item.id.trim().slice(0, 40) : '';
+    if (!id || used.has(id)) id = uniqueId(used, `expense-${index + 1}`);
+    used.add(id);
+    items.push({
+      id,
+      title: item.title.trim().slice(0, 50),
+      amount: clamp(Math.round(amount * 100) / 100, 0.01, 10000000),
+      category: BUDGET_CATEGORIES.includes(item.category) ? item.category : 'Other',
+      month: typeof item.month === 'string' && /^\d{4}-\d{2}$/.test(item.month) ? item.month : monthKey(appNow()),
+    });
+  }
+
+  return { limit, items };
+}
+
+// Reading list: title, optional author, and one of three statuses.
+function normalizeReading(raw, strict) {
+  if (raw === undefined) return defaultReading();
+  if (!Array.isArray(raw)) return strict ? null : defaultReading();
+  const books = [];
+  const used = new Set();
+
+  for (let index = 0; index < raw.length; index += 1) {
+    const item = raw[index];
+    const valid =
+      item && typeof item === 'object' && !Array.isArray(item) && typeof item.title === 'string' && item.title.trim();
+    if (!valid) {
+      if (strict) return null;
+      continue;
+    }
+    let id = typeof item.id === 'string' ? item.id.trim().slice(0, 40) : '';
+    if (!id || used.has(id)) id = uniqueId(used, `book-${index + 1}`);
+    used.add(id);
+    books.push({
+      id,
+      title: item.title.trim().slice(0, 80),
+      author: typeof item.author === 'string' ? item.author.trim().slice(0, 50) : '',
+      status: item.status === 'reading' || item.status === 'finished' ? item.status : 'to-read',
+    });
+  }
+
+  return books;
+}
+
 // Checks the shape shared by saved data and backup files.
 function normalizeState(raw, { strict = false } = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
@@ -598,7 +716,9 @@ function normalizeState(raw, { strict = false } = {}) {
   const months = normalizeMonths(raw.months, strict);
   const mapBranches = normalizeMapBranches(raw.mapBranches, strict);
   const waterGoal = normalizeWaterGoal(raw.waterGoal, strict);
-  if (!agenda || !streaks || !yearGoals || !months || !mapBranches || waterGoal === null) return null;
+  const budget = normalizeBudget(raw.budget, strict);
+  const reading = normalizeReading(raw.reading, strict);
+  if (!agenda || !streaks || !yearGoals || !months || !mapBranches || waterGoal === null || !budget || !reading) return null;
 
   return {
     habits: normalizeHabits(raw.habits),
@@ -612,6 +732,8 @@ function normalizeState(raw, { strict = false } = {}) {
     mapBranches,
     waterGoal,
     effects: raw.effects === 'calm' ? 'calm' : 'full',
+    budget,
+    reading,
     savedAt: typeof raw.savedAt === 'string' ? raw.savedAt : null,
   };
 }
@@ -1019,6 +1141,8 @@ function renderView() {
       return renderYear();
     case 'maps':
       return renderMaps();
+    case 'life':
+      return renderLife();
     case 'notes':
       return renderNotes();
     case 'settings':
@@ -2006,6 +2130,125 @@ function renderNotes() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Life view: budget and reading list                                  */
+/* ------------------------------------------------------------------ */
+
+function formatMoney(value) {
+  const rounded = Math.round(value * 100) / 100;
+  return `$${rounded.toLocaleString('en-US', {
+    minimumFractionDigits: rounded % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+function budgetLimitValue() {
+  const value = Number(state.budget?.limit);
+  return Number.isFinite(value) && value > 0 ? clamp(Math.round(value), 1, 10000000) : DEFAULT_BUDGET_LIMIT;
+}
+
+function renderBudget() {
+  const now = appNow();
+  const month = monthKey(now);
+  const monthName = now.toLocaleDateString('en-US', { month: 'long' });
+  const limit = budgetLimitValue();
+  const items = state.budget.items.filter((item) => item.month === month);
+  const spent = items.reduce((sum, item) => sum + item.amount, 0);
+  const left = limit - spent;
+  const over = left < 0;
+  const pct = Math.min(100, (spent / limit) * 100);
+  const meta = over ? `Over by ${formatMoney(-left)}` : `${formatMoney(left)} left`;
+
+  return `<section class="card budget-card${over ? ' is-over' : ''}" aria-labelledby="budget-title">
+    ${cardHead('wallet', 'BUDGET', 'budget-title', `<span class="card-meta" aria-live="polite">${monthName} ${now.getFullYear()}</span>`, 'lav')}
+    <div class="budget-top">
+      <div class="metric"><span class="metric-num budget-spent">${formatMoney(spent)}</span><span class="metric-den">/ ${formatMoney(limit)}</span></div>
+      <span class="budget-left${over ? ' is-over' : ''}">${meta}</span>
+    </div>
+    <div class="budget-bar" role="img" aria-label="${formatMoney(spent)} spent of ${formatMoney(limit)} this month"><span style="width:${pct.toFixed(1)}%"></span></div>
+    <label class="budget-limit">
+      <span>Monthly budget</span>
+      <input class="settings-input budget-limit-input" type="number" name="budgetLimit" min="1" max="1000000" step="50" value="${limit}" data-input="budget-limit" aria-label="Monthly budget in dollars">
+    </label>
+    <form class="life-add-form budget-add-form" data-form="expense" autocomplete="off">
+      <input class="habit-add-input" name="title" type="text" maxlength="50" placeholder="What did you spend on?" aria-label="Expense name" required>
+      <input class="habit-add-input budget-amount-input" name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" aria-label="Amount in dollars" required>
+      <select class="budget-category" name="category" aria-label="Category">${BUDGET_CATEGORIES.map((category) => `<option value="${category}">${category}</option>`).join('')}</select>
+      <button class="mini-add-btn" type="submit">Add</button>
+    </form>
+    <div class="budget-list" aria-live="polite">
+      ${
+        items.length
+          ? items
+              .map(
+                (item) => `<div class="budget-row">
+                  <span class="budget-row-main"><span class="budget-row-title">${esc(item.title)}</span><span class="tag-pill">${esc(item.category)}</span></span>
+                  <span class="budget-row-amount">${formatMoney(item.amount)}</span>
+                  <button class="icon-btn" type="button" data-action="delete-expense" data-id="${esc(item.id)}" aria-label="Delete expense ${esc(item.title)}">${icon('trash')}</button>
+                </div>`,
+              )
+              .join('')
+          : '<p class="life-empty">No spending logged this month. Add the first one above.</p>'
+      }
+    </div>
+  </section>`;
+}
+
+function renderReading() {
+  const books = state.reading;
+  const finished = books.filter((book) => book.status === 'finished').length;
+
+  return `<section class="card reading-card" aria-labelledby="reading-title">
+    ${cardHead('book', 'READING LIST', 'reading-title', `<span class="card-meta" aria-live="polite">${finished} of ${books.length} read</span>`, 'cream')}
+    <form class="life-add-form reading-add-form" data-form="book" autocomplete="off">
+      <input class="habit-add-input" name="title" type="text" maxlength="80" placeholder="Book title..." aria-label="Book title" required>
+      <input class="habit-add-input" name="author" type="text" maxlength="50" placeholder="Author (optional)" aria-label="Author">
+      <button class="mini-add-btn" type="submit">Add</button>
+    </form>
+    <div class="reading-list" aria-live="polite">
+      ${
+        books.length
+          ? books
+              .map((book) => {
+                const status = book.status;
+                const label = status === 'finished' ? 'Finished' : status === 'reading' ? 'Reading' : 'To read';
+                return `<div class="reading-row${status === 'finished' ? ' is-done' : ''}">
+                  <button class="list-check" type="button" data-action="toggle-book" data-id="${esc(book.id)}" aria-pressed="${status === 'finished'}" aria-label="${status === 'finished' ? 'Mark as not read' : 'Mark as finished'}: ${esc(book.title)}">${status === 'finished' ? icon('check') : ''}</button>
+                  <span class="reading-main">
+                    <span class="reading-title">${esc(book.title)}</span>
+                    ${book.author ? `<span class="reading-author">${esc(book.author)}</span>` : ''}
+                  </span>
+                  <button class="reading-status reading-status--${status}" type="button" data-action="cycle-book" data-id="${esc(book.id)}" aria-label="Change status of ${esc(book.title)}. Now ${label}"${status === 'finished' ? ' disabled' : ''}>${label}</button>
+                  <button class="icon-btn" type="button" data-action="delete-book" data-id="${esc(book.id)}" aria-label="Delete book ${esc(book.title)}">${icon('trash')}</button>
+                </div>`;
+              })
+              .join('')
+          : '<p class="life-empty">No books yet. Add the one you are reading now.</p>'
+      }
+    </div>
+  </section>`;
+}
+
+function booksReadLabel() {
+  const count = state.reading.filter((book) => book.status === 'finished').length;
+  return `${count} ${count === 1 ? 'book' : 'books'} read`;
+}
+
+function renderLife() {
+  return `<div class="view">
+    ${pageIntro(
+      'LIFE',
+      'Money and pages, kept simple.',
+      'One calm place for the month\u2019s budget and your reading list. Everything stays in this browser.',
+      `<div class="intro-badge">${icon('book')} ${booksReadLabel()}</div>`,
+    )}
+    <div class="life-layout">
+      ${renderBudget()}
+      ${renderReading()}
+    </div>
+  </div>`;
+}
+
+/* ------------------------------------------------------------------ */
 /* Settings                                                            */
 /* ------------------------------------------------------------------ */
 
@@ -2626,6 +2869,28 @@ function handleAction(action, id, target) {
       state.notes = state.notes.filter((note) => note.id !== id);
       break;
 
+    case 'delete-expense':
+      state.budget.items = state.budget.items.filter((item) => item.id !== id);
+      break;
+
+    case 'toggle-book': {
+      const book = state.reading.find((item) => item.id === id);
+      if (!book) return;
+      book.status = book.status === 'finished' ? 'to-read' : 'finished';
+      break;
+    }
+
+    case 'cycle-book': {
+      const book = state.reading.find((item) => item.id === id);
+      if (!book || book.status === 'finished') return;
+      book.status = book.status === 'reading' ? 'to-read' : 'reading';
+      break;
+    }
+
+    case 'delete-book':
+      state.reading = state.reading.filter((book) => book.id !== id);
+      break;
+
     case 'settings-add':
       ui.settingsEdit = { kind: target.dataset.kind, id: null };
       render({ focus: '[data-autofocus]' });
@@ -2784,6 +3049,14 @@ app.addEventListener('change', async (event) => {
     render({ focus: '[data-input="water-goal"]' });
     return;
   }
+  if (el.matches('[data-input="budget-limit"]')) {
+    const value = Number(el.value);
+    state.budget.limit = Number.isFinite(value) && el.value !== '' ? clamp(Math.round(value), 1, 10000000) : DEFAULT_BUDGET_LIMIT;
+    saveState();
+    updateSaveStatus();
+    render({ focus: '[data-input="budget-limit"]' });
+    return;
+  }
   if (!el.matches('[data-input="import-file"]')) return;
 
   const file = el.files?.[0];
@@ -2932,6 +3205,51 @@ app.addEventListener('submit', (event) => {
     ui.editingHabit = null;
     saveAndRender({ focus: `[data-action="edit-habit"][data-id="${CSS.escape(id)}"]` });
     pulseHabitRow(id);
+    return;
+  }
+
+  if (form.dataset.form === 'expense') {
+    event.preventDefault();
+    const titleInput = form.elements.namedItem('title');
+    const amountInput = form.elements.namedItem('amount');
+    const categoryInput = form.elements.namedItem('category');
+    const title = titleInput.value.trim();
+    const amount = Math.round(Number(amountInput.value) * 100) / 100;
+    if (!title) {
+      titleInput.focus();
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      amountInput.focus();
+      return;
+    }
+    state.budget.items.unshift({
+      id: `expense-${Date.now().toString(36)}`,
+      title: title.slice(0, 50),
+      amount: clamp(amount, 0.01, 10000000),
+      category: BUDGET_CATEGORIES.includes(categoryInput.value) ? categoryInput.value : 'Other',
+      month: monthKey(appNow()),
+    });
+    saveAndRender({ focus: '[data-form="expense"] [name="title"]' });
+    return;
+  }
+
+  if (form.dataset.form === 'book') {
+    event.preventDefault();
+    const titleInput = form.elements.namedItem('title');
+    const authorInput = form.elements.namedItem('author');
+    const title = titleInput.value.trim();
+    if (!title) {
+      titleInput.focus();
+      return;
+    }
+    state.reading.unshift({
+      id: `book-${Date.now().toString(36)}`,
+      title: title.slice(0, 80),
+      author: authorInput.value.trim().slice(0, 50),
+      status: 'to-read',
+    });
+    saveAndRender({ focus: '[data-form="book"] [name="title"]' });
     return;
   }
 

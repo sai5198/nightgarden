@@ -1,4 +1,5 @@
 import './styles.css';
+import { mountNightSky } from './night-sky.js';
 
 const STORAGE_KEY = 'another-planner-v2';
 
@@ -83,6 +84,7 @@ const DEFAULT_HABITS = [
 const DEFAULT_HABIT_IDS = new Set(DEFAULT_HABITS.map((habit) => habit.id));
 
 const DEFAULT_WATER_GOAL = 8;
+const RITUAL_STEPS = ['habits', 'water', 'sleep', 'note', 'tomorrow'];
 
 const DEFAULT_STREAKS = [
   { id: 'no-scroll', title: 'No scrolling in bed', goal: 7 },
@@ -177,8 +179,20 @@ function dayKey(date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+function appNow(now = new Date()) {
+  return new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    now.getHours() - 4,
+    now.getMinutes(),
+    now.getSeconds(),
+    now.getMilliseconds(),
+  );
+}
+
 function todayKey() {
-  return dayKey(new Date());
+  return dayKey(appNow());
 }
 
 function addDays(date, offset) {
@@ -206,7 +220,7 @@ function daysInYear(year) {
   return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0 ? 366 : 365;
 }
 
-function daysUntil(year, month, date, now = new Date()) {
+function daysUntil(year, month, date, now = appNow()) {
   const target = Date.UTC(year, month, date);
   const current = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   return Math.round((target - current) / 86400000);
@@ -223,7 +237,7 @@ function greetingFor(hour) {
 /* ------------------------------------------------------------------ */
 
 function emptyDay() {
-  return { tasks: [], note: '', water: 0, sleep: 0, habits: {}, streaks: {} };
+  return { tasks: [], note: '', water: 0, sleep: 0, habits: {}, streaks: {}, closed: false };
 }
 
 function defaultNotes(now) {
@@ -251,7 +265,7 @@ function defaultNotes(now) {
 
 // First-run demo: sample progress for today plus six days of habit and
 // sleep history. Days after this start empty until the user adds to them.
-function seedState(now = new Date()) {
+function seedState(now = appNow()) {
   const days = {};
   const sleepHistory = [7.1, 8.2, 7.6, 6.4, 7.8, 6.9];
   const waterHistory = [6, 5, 7, 4, 6, 5];
@@ -290,6 +304,24 @@ function seedState(now = new Date()) {
     months: defaultMonths(),
     mapBranches: defaultMapBranches(),
     waterGoal: DEFAULT_WATER_GOAL,
+    effects: 'full',
+    savedAt: null,
+  };
+}
+
+function emptyState(now = appNow()) {
+  const initial = seedState(now);
+  return {
+    ...initial,
+    habits: [],
+    days: {},
+    lists: [],
+    notes: [],
+    agenda: [],
+    streaks: [],
+    yearGoals: [],
+    months: initial.months.map((month) => ({ ...month, theme: '', text: '' })),
+    mapBranches: initial.mapBranches.map((branch) => ({ ...branch, pct: 0, goals: [] })),
     savedAt: null,
   };
 }
@@ -579,6 +611,7 @@ function normalizeState(raw, { strict = false } = {}) {
     months,
     mapBranches,
     waterGoal,
+    effects: raw.effects === 'calm' ? 'calm' : 'full',
     savedAt: typeof raw.savedAt === 'string' ? raw.savedAt : null,
   };
 }
@@ -612,9 +645,14 @@ const ui = {
   settingsEdit: null,
   noteDraft: '',
   selectedDay: todayKey(),
+  deletedTask: null,
+  ritualActive: false,
+  ritualStep: 0,
+  ritualFinished: false,
 };
 let renderedDay = '';
 let storageOk = true;
+let taskUndoTimer = null;
 
 function waterGoalValue() {
   return clamp(Math.round(Number(state.waterGoal) || DEFAULT_WATER_GOAL), 1, 16);
@@ -632,13 +670,19 @@ function saveState() {
   }
 }
 
+function clearTaskUndo() {
+  if (taskUndoTimer !== null) window.clearTimeout(taskUndoTimer);
+  taskUndoTimer = null;
+  ui.deletedTask = null;
+}
+
 function saveStatusText() {
   if (!storageOk) return 'Could not save in this browser. Export a backup.';
   if (!state.savedAt) return 'Not saved yet. Changes save automatically.';
   const saved = new Date(state.savedAt);
   if (Number.isNaN(saved.getTime())) return 'Not saved yet. Changes save automatically.';
   const time = saved.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
-  const when = dayKey(saved) === todayKey() ? 'today' : shortDate(saved);
+  const when = dayKey(appNow(saved)) === todayKey() ? 'today' : shortDate(saved);
   return `Last saved ${when} at ${time}`;
 }
 
@@ -669,8 +713,9 @@ function readDay(key) {
   }
 
   if (typeof raw.note === 'string') day.note = raw.note.slice(0, 120);
-  if (Number.isFinite(raw.water)) day.water = clamp(Math.round(raw.water), 0, waterGoalValue());
+  if (Number.isFinite(raw.water)) day.water = clamp(Math.round(raw.water), 0, 16);
   if (Number.isFinite(raw.sleep)) day.sleep = clamp(Math.round(raw.sleep * 2) / 2, 0, 12);
+  day.closed = Boolean(raw.closed);
 
   for (const habit of state.habits) day.habits[habit.id] = Boolean(raw.habits?.[habit.id]);
   for (const streak of state.streaks) day.streaks[streak.id] = Boolean(raw.streaks?.[streak.id]);
@@ -713,7 +758,7 @@ function setSelectedDay(value) {
   render({ focus: parsed ? '[data-input="date-select"]' : null });
 }
 
-function recentDays(count = 7, now = new Date()) {
+function recentDays(count = 7, now = appNow()) {
   return Array.from({ length: count }, (_, index) => {
     const date = addDays(now, index - (count - 1));
     const key = dayKey(date);
@@ -725,7 +770,7 @@ function hasStreak(key, id) {
   return Boolean(state.days[key]?.streaks?.[id]);
 }
 
-function currentStreak(id, now = new Date()) {
+function currentStreak(id, now = appNow()) {
   const loggedToday = hasStreak(dayKey(now), id);
   let offset = loggedToday ? 0 : 1;
   let count = 0;
@@ -738,14 +783,125 @@ function currentStreak(id, now = new Date()) {
   return count;
 }
 
+function currentHabitStreak(id, now = appNow()) {
+  const loggedToday = Boolean(state.days?.[dayKey(now)]?.habits?.[id]);
+  let offset = loggedToday ? 0 : 1;
+  let count = 0;
+
+  while (state.days?.[dayKey(addDays(now, -offset))]?.habits?.[id]) {
+    count += 1;
+    offset += 1;
+  }
+
+  return count;
+}
+
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
 
 const app = document.getElementById('app');
+const nightSky = mountNightSky(
+  document.getElementById('sky-canvas'),
+  document.getElementById('sky-moon-label'),
+  document.getElementById('pollen-layer'),
+);
+let cardRevealObserver = null;
+let lastRitualProgress = null;
 
 const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
+
+function motionIsReduced() {
+  return state.effects === 'calm' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function captureCounterValues() {
+  const values = new Map();
+  app.querySelectorAll('[data-counter-key]').forEach((element) => {
+    const value = Number(element.dataset.counterValue);
+    if (Number.isFinite(value)) values.set(element.dataset.counterKey, value);
+  });
+  return values;
+}
+
+function animateChangedCounters(previous) {
+  if (motionIsReduced()) return;
+
+  app.querySelectorAll('[data-counter-key]').forEach((element) => {
+    const from = previous.get(element.dataset.counterKey);
+    const to = Number(element.dataset.counterValue);
+    if (!Number.isFinite(from) || !Number.isFinite(to) || from === to) return;
+
+    const decimals = Number(element.dataset.counterDecimals) || 0;
+    const suffix = element.dataset.counterSuffix || '';
+    const start = performance.now();
+    const update = (now) => {
+      if (!element.isConnected) return;
+      const progress = Math.min(1, (now - start) / 420);
+      const eased = 1 - (1 - progress) ** 3;
+      const value = from + (to - from) * eased;
+      element.textContent = `${value.toFixed(decimals)}${suffix}`;
+      if (progress < 1) window.requestAnimationFrame(update);
+      else element.textContent = `${to.toFixed(decimals)}${suffix}`;
+    };
+    window.requestAnimationFrame(update);
+  });
+}
+
+function revealCards(entering) {
+  if (cardRevealObserver) {
+    cardRevealObserver.disconnect();
+    cardRevealObserver = null;
+  }
+  if (!entering) return;
+
+  const cards = [...app.querySelectorAll('.view .card')];
+  if (motionIsReduced()) {
+    cards.forEach((card) => card.classList.add('is-revealed'));
+    return;
+  }
+  if (!('IntersectionObserver' in window)) {
+    cards.forEach((card) => card.classList.add('is-revealed'));
+    return;
+  }
+
+  cardRevealObserver = new IntersectionObserver((entries, observer) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      entry.target.classList.add('is-revealed');
+      entry.target.classList.remove('will-reveal');
+      observer.unobserve(entry.target);
+    });
+  }, { rootMargin: '0px 0px -5% 0px', threshold: 0.04 });
+
+  cards.forEach((card) => {
+    card.classList.add('will-reveal');
+    cardRevealObserver.observe(card);
+  });
+}
+
+function animateRitualProgress() {
+  if (!ui.ritualActive || ui.ritualFinished) {
+    lastRitualProgress = null;
+    return;
+  }
+
+  const progress = clamp(ui.ritualStep / RITUAL_STEPS.length, 0, 1);
+  const circle = app.querySelector('.ritual-moon-fill');
+  const previous = lastRitualProgress;
+  lastRitualProgress = progress;
+  if (!circle || previous === null || previous === progress || motionIsReduced()) return;
+
+  const circumference = 2 * Math.PI * 25;
+  circle.animate(
+    [
+      { strokeDashoffset: circumference * (1 - previous) },
+      { strokeDashoffset: circumference * (1 - progress) },
+    ],
+    { duration: 520, easing: 'cubic-bezier(0.22, 0.8, 0.28, 1)' },
+  );
+}
 
 function formatHours(hours) {
   return Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
@@ -822,6 +978,7 @@ function renderFooter() {
       <button class="footer-btn" type="button" data-action="import-backup">${icon('upload')} Import backup</button>
       <button class="footer-btn footer-btn--install" type="button" data-action="install-app" hidden>${icon('install')} Install app</button>
       <input type="file" accept="application/json,.json" data-input="import-file" hidden>
+      <button class="text-btn" type="button" data-action="start-empty">Start empty</button>
       <button class="text-btn" type="button" data-action="reset-demo">Reset demo</button>
     </div>
   </footer>`;
@@ -874,6 +1031,7 @@ function renderView() {
 let lastRenderKey = '';
 
 function render({ focus = 'auto', enter = false } = {}) {
+  const previousCounters = captureCounterValues();
   let selector = null;
 
   if (focus === 'auto') {
@@ -891,11 +1049,6 @@ function render({ focus = 'auto', enter = false } = {}) {
   lastRenderKey = viewKey;
 
   app.innerHTML = `
-    <div class="ambient" aria-hidden="true">
-      <span class="orb orb--1"></span>
-      <span class="orb orb--2"></span>
-      <span class="orb orb--3"></span>
-    </div>
     <div class="app-shell">
       ${renderTopbar()}
       <main class="shell${entering ? ' shell--enter' : ''}" id="main" role="tabpanel" aria-labelledby="tab-${ui.view}">
@@ -903,8 +1056,12 @@ function render({ focus = 'auto', enter = false } = {}) {
       </main>
       ${renderFooter()}
     </div>
+    ${renderRitualFlow()}
   `;
 
+  nightSky.update(getSelectedDay().date, state.effects);
+  document.documentElement.classList.toggle('effects-calm', state.effects === 'calm');
+  document.body.classList.toggle('ritual-open', ui.ritualActive);
   renderedDay = todayKey();
   updateInstallButton();
 
@@ -913,6 +1070,9 @@ function render({ focus = 'auto', enter = false } = {}) {
       card.style.setProperty('--enter-delay', `${Math.min(index * 45, 360)}ms`);
     });
   }
+  revealCards(entering);
+  animateChangedCounters(previousCounters);
+  animateRitualProgress();
 
   if (selector) {
     const el = app.querySelector(selector);
@@ -926,7 +1086,12 @@ function saveAndRender(options) {
 }
 
 function pulseSelector(selector, className = 'is-pulsing') {
-  app.querySelector(selector)?.classList.add(className);
+  const element = app.querySelector(selector);
+  if (!element) return;
+  element.classList.add(className);
+  if (className === 'is-growing') {
+    window.setTimeout(() => element.classList.remove(className), 1100);
+  }
 }
 
 function pulseHabitRow(id) {
@@ -1008,6 +1173,8 @@ function renderToday() {
       ${renderHero(now, selected, day)}
       ${renderAgenda(selected)}
     </div>
+    ${renderMorningLetter(day, selected)}
+    ${renderGarden(day, selected)}
     ${renderRitual(day, selected)}
     <div class="dashboard">
       <div class="col-left">
@@ -1016,7 +1183,6 @@ function renderToday() {
       </div>
       <div class="col-right">
         <div class="vitals-grid">${renderWater(day)}${renderSleep(day, week, selected)}</div>
-        ${renderGarden(day)}
         ${renderHabits(day, week, selected)}
         ${renderStreaks(day, selected)}
       </div>
@@ -1073,7 +1239,7 @@ function renderHero(now, selected, day) {
           <circle class="ring-track" cx="40" cy="40" r="${radius}"></circle>
           <circle class="ring-value" cx="40" cy="40" r="${radius}" stroke="url(#ringGrad)" stroke-dasharray="${circumference.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"></circle>
         </svg>
-        <div class="ring-copy"><strong>${dayNumber}</strong><span>OF ${yearLength}</span></div>
+        <div class="ring-copy"><strong data-counter-key="day-of-year" data-counter-value="${dayNumber}">${dayNumber}</strong><span>OF ${yearLength}</span></div>
       </div>
     </div>
     <div class="hero-copy">
@@ -1101,7 +1267,7 @@ function renderHero(now, selected, day) {
 }
 
 function tomorrowKey() {
-  return dayKey(addDays(new Date(), 1));
+  return dayKey(addDays(appNow(), 1));
 }
 
 function tomorrowFirstTask() {
@@ -1111,129 +1277,155 @@ function tomorrowFirstTask() {
 
 // The night ritual: tick habits, log water and sleep, write one line and
 // set tomorrow's first task. Shown for today (editable) and past days (read only).
+function renderMorningLetter(day, selected) {
+  if (!selected.isToday) return '';
+  const yesterday = readDay(dayKey(addDays(selected.date, -1)));
+  const line = yesterday.note.trim();
+  const firstTask = day.tasks[0];
+  if (!line && !firstTask) return '';
+
+  return `<section class="morning-letter card" aria-labelledby="morning-letter-title">
+    <div class="morning-letter-mark" aria-hidden="true">${icon('spark')}</div>
+    <div class="morning-letter-copy">
+      <p class="card-eyebrow">A NOTE FROM LAST NIGHT</p>
+      <h2 id="morning-letter-title">Good morning.</h2>
+      ${line ? `<p class="morning-letter-line">“${esc(line)}”</p>` : ''}
+      ${firstTask ? `<p class="morning-letter-task"><span>First, gently:</span> ${esc(firstTask.title)}</p>` : ''}
+    </div>
+  </section>`;
+}
+
 function renderRitual(day, selected) {
-  const canEdit = selected.isToday;
   const habits = state.habits;
   const doneToday = habits.filter((habit) => day.habits[habit.id]).length;
   const habitsDone = habits.length > 0 && doneToday === habits.length;
   const goal = waterGoalValue();
-  const waterDone = day.water >= goal;
-  const sleepDone = day.sleep > 0;
-  const lineDone = day.note.trim().length > 0;
-  const tomorrow = canEdit ? tomorrowFirstTask() : null;
-  const tomorrowDone = Boolean(tomorrow);
-  const steps = canEdit
-    ? [habitsDone, waterDone, sleepDone, lineDone, tomorrowDone]
-    : [habitsDone, waterDone, sleepDone, lineDone];
+  const steps = [habitsDone, day.water >= goal, day.sleep > 0, day.note.trim().length > 0];
+  if (selected.isToday) steps.push(Boolean(tomorrowFirstTask()));
   const doneCount = steps.filter(Boolean).length;
   const total = steps.length;
-  const allDone = doneCount === total;
-  const stepClass = (done, extra = '') => `ritual-step${extra ? ` ${extra}` : ''}${done ? ' is-done' : ''}`;
-  const num = (done, index) => `<span class="ritual-num" aria-hidden="true">${done ? icon('check') : index + 1}</span>`;
+  const status = day.closed ? 'Day closed. Sleep well.' : `${doneCount} of ${total} steps complete`;
 
-  return `<section class="card ritual-card${allDone ? ' is-complete' : ''}" aria-labelledby="ritual-title">
-    ${cardHead(
-      'moon',
-      canEdit ? 'CLOSE THE DAY' : 'NIGHT RITUAL',
-      'ritual-title',
-      `<span class="card-meta" aria-live="polite">${doneCount} of ${total} done</span>`,
-      'lav',
-    )}
-    <p class="ritual-lede">Other planners are for mornings. <strong>This one is for nights.</strong></p>
-    <div class="ritual-steps">
-      <div class="${stepClass(habitsDone, 'ritual-step--wide')}">
-        ${num(habitsDone, 0)}
-        <div class="ritual-step-body">
-          <div class="ritual-step-head">
-            <h3>Tick your habits</h3>
-            <span class="ritual-state">${habits.length ? `${doneToday} of ${habits.length} done` : 'No habits yet'}</span>
-          </div>
-          ${
-            habits.length
-              ? `<div class="ritual-habits">${habits
-                  .map((habit) => {
-                    const done = Boolean(day.habits[habit.id]);
-                    return `<button class="ritual-habit${done ? ' is-done' : ''}" type="button" data-action="toggle-habit" data-id="${esc(habit.id)}" aria-pressed="${done}"${canEdit ? '' : ' disabled'}>
-                      <span class="ritual-tick" aria-hidden="true">${done ? icon('check') : ''}</span>
-                      <span>${esc(habit.title)}</span>
-                    </button>`;
-                  })
-                  .join('')}</div>`
-              : '<p class="ritual-hint">No habits yet. Add one in Settings.</p>'
-          }
-        </div>
-      </div>
-      <div class="${stepClass(waterDone)}">
-        ${num(waterDone, 1)}
-        <div class="ritual-step-body">
-          <div class="ritual-step-head">
-            <h3 id="ritual-water-label">Log water</h3>
-            <span class="ritual-state">${waterDone ? 'Goal hit' : `${goal - day.water} to go`}</span>
-          </div>
-          <div class="ritual-control" role="group" aria-labelledby="ritual-water-label">
-            <button class="ritual-step-btn" type="button" data-action="water-minus" aria-label="Remove one glass of water"${day.water <= 0 || !canEdit ? ' disabled' : ''}>${icon('minus')}</button>
-            <span class="ritual-value">${day.water}<small>/${goal} glasses</small></span>
-            <button class="ritual-step-btn ritual-step-btn--accent" type="button" data-action="water-plus" aria-label="Add one glass of water"${day.water >= goal || !canEdit ? ' disabled' : ''}>${icon('plus')}</button>
-          </div>
-        </div>
-      </div>
-      <div class="${stepClass(sleepDone)}">
-        ${num(sleepDone, 2)}
-        <div class="ritual-step-body">
-          <div class="ritual-step-head">
-            <h3 id="ritual-sleep-label">Log your sleep</h3>
-            <span class="ritual-state">${sleepDone ? 'Logged' : 'Not logged'}</span>
-          </div>
-          <div class="ritual-control" role="group" aria-labelledby="ritual-sleep-label">
-            <button class="ritual-step-btn" type="button" data-action="sleep-minus" aria-label="Reduce sleep by 30 minutes"${day.sleep <= 0 || !canEdit ? ' disabled' : ''}>${icon('minus')}</button>
-            <span class="ritual-value">${sleepDone ? `${formatHours(day.sleep)}<small>h</small>` : '<small>— hours</small>'}</span>
-            <button class="ritual-step-btn ritual-step-btn--accent" type="button" data-action="sleep-plus" aria-label="Add 30 minutes of sleep"${day.sleep >= 12 || !canEdit ? ' disabled' : ''}>${icon('plus')}</button>
-          </div>
-        </div>
-      </div>
-      <div class="${stepClass(lineDone, 'ritual-step--wide')}">
-        ${num(lineDone, 3)}
-        <div class="ritual-step-body">
-          <div class="ritual-step-head">
-            <h3><label for="ritual-line-input">Write one line about today</label></h3>
-            <span class="ritual-state">${lineDone ? 'Written' : 'One line'}</span>
-          </div>
-          <div class="ritual-line">
-            <input id="ritual-line-input" data-input="ritual-line" type="text" maxlength="120" value="${esc(day.note)}" placeholder="One line about today..."${canEdit ? '' : ' disabled'}>
-          </div>
-        </div>
-      </div>
-      ${
-        canEdit
-          ? `<div class="${stepClass(tomorrowDone, 'ritual-step--wide')}">
-        ${num(tomorrowDone, 4)}
-        <div class="ritual-step-body">
-          <div class="ritual-step-head">
-            <h3><label for="ritual-tomorrow-input">Set tomorrow's first task</label></h3>
-            <span class="ritual-state">${tomorrowDone ? 'Set' : 'One small thing'}</span>
-          </div>
-          <form class="ritual-tomorrow" data-form="ritual-tomorrow" autocomplete="off">
-            <input id="ritual-tomorrow-input" name="title" data-input="tomorrow-first" type="text" maxlength="60" value="${esc(tomorrow?.title ?? '')}" placeholder="First task for tomorrow...">
-            <button class="mini-add-btn" type="submit">Set</button>
-          </form>
-          <p class="ritual-hint">${tomorrowDone ? "Tomorrow's plan will start with this task." : 'Pick one small thing so tomorrow starts easy.'}</p>
-        </div>
-      </div>`
-          : ''
-      }
-    </div>
-    <p class="ritual-foot">${
-      canEdit
-        ? allDone
-          ? 'Day closed. Sleep well.'
-          : 'Finish the steps you can, then rest.'
-        : 'A look back at this night.'
-    }</p>
+  return `<section class="card ritual-card${day.closed ? ' is-complete' : ''}" aria-labelledby="ritual-title">
+    ${cardHead('moon', selected.isToday ? 'CLOSE THE DAY' : 'NIGHT RITUAL', 'ritual-title', `<span class="card-meta">${status}</span>`, 'lav')}
+    <p class="ritual-lede">Set the day down gently. One small step at a time.</p>
+    ${selected.isToday
+      ? `<button class="ritual-launch" type="button" data-action="start-ritual" data-ritual-autofocus>
+          <span class="ritual-launch-moon" aria-hidden="true">${icon('moon')}</span>
+          <span><strong>${day.closed ? 'Revisit your ritual' : 'Close the day'}</strong><small>Five quiet steps, at your pace</small></span>
+          <span class="ritual-launch-arrow" aria-hidden="true">${icon('chevronRight')}</span>
+        </button>`
+      : '<p class="ritual-foot">A look back at this night.</p>'}
   </section>`;
 }
 
+function renderRitualFlow() {
+  if (!ui.ritualActive) return '';
+  const selected = getSelectedDay();
+  if (!selected.isToday) return '';
+  const day = readDay(selected.key);
+  const goal = waterGoalValue();
+
+  if (ui.ritualFinished) {
+    const flowers = state.habits
+      .map((habit, index) => `<svg class="ritual-finale-flower" style="--flower-delay:${index * 130}ms;--petal:${GARDEN_PETALS[index % GARDEN_PETALS.length]}" viewBox="0 0 64 84" aria-hidden="true">${gardenPlant(true)}</svg>`)
+      .join('');
+    const circumference = 2 * Math.PI * 25;
+    return `<div class="ritual-overlay">
+      <section class="ritual-dialog ritual-finale" role="dialog" aria-modal="true" aria-labelledby="ritual-finale-title">
+        <div class="ritual-finale-progress" aria-label="All five ritual steps complete">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <circle class="ritual-moon-track" cx="32" cy="32" r="25"></circle>
+            <circle class="ritual-moon-fill" cx="32" cy="32" r="25" stroke-dasharray="${circumference.toFixed(2)}" stroke-dashoffset="0"></circle>
+          </svg>
+        </div>
+        <div class="ritual-finale-garden" aria-hidden="true">${flowers}</div>
+        <div class="ritual-firefly-crescent" aria-hidden="true">${Array.from({ length: 11 }, (_, i) => `<span style="left:${12 + i * 7.5}%;top:${Math.round(18 + Math.pow((i - 5) / 5, 2) * 46)}px;animation-delay:${i * 70}ms"></span>`).join('')}</div>
+        <p class="card-eyebrow">THE DAY IS YOURS NOW</p>
+        <h1 id="ritual-finale-title">Sleep well.</h1>
+        <p>You showed up for yourself. Let the night hold the rest.</p>
+        <button class="ritual-next" type="button" data-action="exit-ritual" data-ritual-autofocus>Done for tonight</button>
+      </section>
+    </div>`;
+  }
+
+  const stepIndex = clamp(ui.ritualStep, 0, RITUAL_STEPS.length - 1);
+  const step = RITUAL_STEPS[stepIndex];
+  const progress = stepIndex / RITUAL_STEPS.length;
+  const circumference = 2 * Math.PI * 25;
+  const tomorrow = tomorrowFirstTask();
+  const doneToday = state.habits.filter((habit) => day.habits[habit.id]).length;
+  const body = {
+    habits: `<p class="ritual-screen-hint">Notice what you did, however small.</p>
+      ${state.habits.length
+        ? `<div class="ritual-habits">${state.habits.map((habit) => {
+            const done = Boolean(day.habits[habit.id]);
+            return `<button class="ritual-habit${done ? ' is-done' : ''}" type="button" data-action="toggle-habit" data-id="${esc(habit.id)}" aria-pressed="${done}" data-ritual-autofocus>
+              <span class="ritual-tick" aria-hidden="true">${done ? icon('check') : ''}</span><span>${esc(habit.title)}</span>
+            </button>`;
+          }).join('')}</div>`
+        : '<p class="ritual-screen-hint">Your garden is waiting. Add a habit in Settings whenever you are ready.</p>'}
+      <p class="ritual-screen-state">${doneToday} of ${state.habits.length} habits tended</p>`,
+    water: `<p class="ritual-screen-hint">A glass of water is a soft landing.</p>
+      <div class="ritual-control" role="group" aria-label="Log water">
+        <button class="ritual-step-btn" type="button" data-action="water-minus" aria-label="Remove one glass of water"${day.water <= 0 ? ' disabled' : ''}>${icon('minus')}</button>
+        <span class="ritual-value">${day.water}<small>/${goal} glasses</small></span>
+        <button class="ritual-step-btn ritual-step-btn--accent" type="button" data-action="water-plus" aria-label="Add one glass of water"${day.water >= goal ? ' disabled' : ''}>${icon('plus')}</button>
+      </div>`,
+    sleep: `<p class="ritual-screen-hint">Record how long you slept last night.</p>
+      <div class="ritual-control" role="group" aria-label="Log sleep">
+        <button class="ritual-step-btn" type="button" data-action="sleep-minus" aria-label="Reduce sleep by 30 minutes"${day.sleep <= 0 ? ' disabled' : ''}>${icon('minus')}</button>
+        <span class="ritual-value">${day.sleep > 0 ? `${formatHours(day.sleep)}<small>hours</small>` : '<small>Not logged</small>'}</span>
+        <button class="ritual-step-btn ritual-step-btn--accent" type="button" data-action="sleep-plus" aria-label="Add 30 minutes of sleep"${day.sleep >= 12 ? ' disabled' : ''}>${icon('plus')}</button>
+      </div>`,
+    note: `<label class="ritual-screen-label" for="ritual-line-input">What do you want to remember?</label>
+      <div class="ritual-line"><input id="ritual-line-input" data-input="ritual-line" data-ritual-autofocus type="text" maxlength="120" value="${esc(day.note)}" placeholder="One line about today..."></div>`,
+    tomorrow: `<label class="ritual-screen-label" for="ritual-tomorrow-input">What is one kind first step for tomorrow?</label>
+      <form class="ritual-tomorrow" data-form="ritual-tomorrow" autocomplete="off">
+        <input id="ritual-tomorrow-input" name="title" data-input="tomorrow-first" data-ritual-autofocus type="text" maxlength="60" value="${esc(tomorrow?.title ?? '')}" placeholder="First task for tomorrow...">
+        <button class="mini-add-btn" type="submit">Save</button>
+      </form>`,
+  }[step];
+  const titles = {
+    habits: 'Tend your garden',
+    water: 'A little water',
+    sleep: 'Make room for rest',
+    note: 'Keep one line',
+    tomorrow: 'Leave a light for morning',
+  };
+
+  return `<div class="ritual-overlay">
+    <section class="ritual-dialog" role="dialog" aria-modal="true" aria-labelledby="ritual-flow-title">
+      <header class="ritual-dialog-head">
+        <div class="ritual-progress">
+          <svg viewBox="0 0 64 64" role="img" aria-label="Ritual progress: ${stepIndex} of ${RITUAL_STEPS.length} steps">
+            <circle class="ritual-moon-track" cx="32" cy="32" r="25"></circle>
+            <circle class="ritual-moon-fill" cx="32" cy="32" r="25" stroke-dasharray="${circumference.toFixed(2)}" stroke-dashoffset="${(circumference * (1 - progress)).toFixed(2)}"></circle>
+            <path d="M39 10a22 22 0 1 0 15 35A24 24 0 0 1 39 10Z" fill="currentColor"></path>
+          </svg>
+          <span>STEP ${stepIndex + 1} OF ${RITUAL_STEPS.length}</span>
+        </div>
+        <button class="ritual-exit" type="button" data-action="exit-ritual" aria-label="Exit night ritual">${icon('x')}<span>Exit</span></button>
+      </header>
+      <div class="ritual-dialog-body" data-ritual-step="${step}">
+        <p class="card-eyebrow">CLOSE THE DAY</p>
+        <h1 id="ritual-flow-title">${titles[step]}</h1>
+        ${body}
+      </div>
+      <footer class="ritual-dialog-foot">
+        <button class="ritual-back" type="button" data-action="ritual-back"${stepIndex === 0 ? ' disabled' : ''}>${icon('chevronLeft')} Back</button>
+        <button class="ritual-skip" type="button" data-action="ritual-skip">Skip</button>
+        <button class="ritual-next" type="button" data-action="ritual-next" data-ritual-autofocus>${stepIndex === RITUAL_STEPS.length - 1 ? 'Close the day' : 'Continue'}${stepIndex === RITUAL_STEPS.length - 1 ? '' : icon('chevronRight')}</button>
+      </footer>
+    </section>
+  </div>`;
+}
+
 function renderAgenda(selected) {
-  const events = state.agenda;
+  const events = [...state.agenda].sort((a, b) => a.time.localeCompare(b.time));
+  const now = new Date();
+  const currentTime = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const nextEventIndex = selected.isToday ? events.findIndex((item) => item.time >= currentTime) : -1;
   const count = `${events.length} event${events.length === 1 ? '' : 's'}`;
 
   return `<section class="card agenda-card" aria-labelledby="agenda-title">
@@ -1243,11 +1435,11 @@ function renderAgenda(selected) {
         ? `<ul class="agenda-list">
       ${events
         .map(
-          (item, i) => `<li class="agenda-row${i === 0 ? ' is-next' : ''}">
+          (item, i) => `<li class="agenda-row${i === nextEventIndex ? ' is-next' : ''}">
           <span class="agenda-time">${esc(item.time)}</span>
           <span class="agenda-rail" aria-hidden="true"><span class="agenda-dot"></span></span>
           <span class="agenda-copy"><strong>${esc(item.title)}</strong>${item.detail ? `<small>${esc(item.detail)}</small>` : ''}</span>
-          ${i === 0 && selected.isToday ? '<span class="agenda-tag">Next</span>' : item.duration ? `<span class="agenda-dur">${esc(item.duration)}</span>` : ''}
+          ${i === nextEventIndex ? '<span class="agenda-tag">Next</span>' : item.duration ? `<span class="agenda-dur">${esc(item.duration)}</span>` : ''}
         </li>`,
         )
         .join('')}
@@ -1269,14 +1461,17 @@ function renderPlan(day, selected) {
         tasks.length
           ? tasks
               .map(
-                (task) => `<button class="task-row${task.done ? ' is-done' : ''}" type="button" data-action="toggle-task" data-id="${esc(task.id)}" aria-pressed="${task.done}">
+                (task) => `<div class="task-row${task.done ? ' is-done' : ''}">
                   <span class="task-bullet" aria-hidden="true"></span>
-                  <span class="task-copy">
-                    <span class="task-title">${esc(task.title)}</span>
-                    ${task.detail ? `<span class="task-detail">${esc(task.detail)}</span>` : ''}
-                  </span>
-                  <span class="check-circle" aria-hidden="true">${task.done ? icon('check') : ''}</span>
-                </button>`,
+                  <button class="task-toggle" type="button" data-action="toggle-task" data-id="${esc(task.id)}" aria-pressed="${task.done}">
+                    <span class="task-copy">
+                      <span class="task-title">${esc(task.title)}</span>
+                      ${task.detail ? `<span class="task-detail">${esc(task.detail)}</span>` : ''}
+                    </span>
+                    <span class="check-circle" aria-hidden="true">${task.done ? icon('check') : ''}</span>
+                  </button>
+                  <button class="task-delete" type="button" data-action="delete-task" data-id="${esc(task.id)}" aria-label="Delete task: ${esc(task.title)}" title="Delete task">${icon('trash')}</button>
+                </div>`,
               )
               .join('')
           : '<p class="empty-line">Nothing planned yet. Add the first thing.</p>'
@@ -1292,12 +1487,11 @@ function renderPlan(day, selected) {
           </form>`
         : `<button class="task-add-trigger" type="button" data-action="start-add-task">${icon('plus')}<span>Add a task</span></button>`
     }
-    <div class="plan-spacer"></div>
-    <label class="daily-note">
-      <span class="daily-note-icon" aria-hidden="true">${icon('pen')}</span>
-      <span class="sr-only">${selected.isToday ? 'Note for today' : `Note for ${shortDate(selected.date)}`}</span>
-      <input type="text" maxlength="120" data-input="daily-note" value="${esc(day.note)}" placeholder="${selected.isToday ? 'Add a note for today...' : 'Add a note for this day...'}">
-    </label>
+    ${
+      ui.deletedTask?.key === selected.key
+        ? `<div class="task-undo" role="status">Task deleted.<button type="button" data-action="undo-delete-task">Undo</button></div>`
+        : ''
+    }
   </section>`;
 }
 
@@ -1325,23 +1519,24 @@ function renderWater(day) {
   const water = day.water;
   const goal = waterGoalValue();
   const meta = water >= goal ? 'Goal hit' : `${goal - water} to go`;
+  const fill = Math.min(100, (water / goal) * 100);
+  const elapsed = performance.now() / 1000;
 
   return `<section class="card vital-card water-card" aria-labelledby="water-title">
     ${cardHead('droplet', 'WATER', 'water-title', `<span class="card-meta" aria-live="polite">${meta}</span>`, 'lav')}
     <div class="water-body">
       <div class="glass${water === 0 ? ' is-empty' : ''}" role="img" aria-label="${water} of ${goal} glasses of water">
         <span class="glass-straw" aria-hidden="true"></span>
-        <span class="glass-fill" style="height:${((water / goal) * 100).toFixed(1)}%" aria-hidden="true"></span>
+        <span class="glass-fill" style="height:${fill.toFixed(1)}%;--shine-delay:${-(elapsed % 3.2).toFixed(2)}s" aria-hidden="true">
+          ${water > 0 ? Array.from({ length: 3 }, (_, index) => `<span class="water-bubble" style="left:${24 + index * 24}%;animation-delay:${-((elapsed + index * 0.63) % 2.8).toFixed(2)}s"></span>`).join('') : ''}
+        </span>
       </div>
       <div class="water-info">
-        <div class="metric"><span class="metric-num">${water}</span><span class="metric-den">/${goal}</span></div>
+        <div class="metric"><span class="metric-num" data-counter-key="water" data-counter-value="${water}">${water}</span><span class="metric-den">/${goal}</span></div>
         <div class="water-drops" aria-hidden="true">
           ${Array.from({ length: goal }, (_, i) => `<span class="water-drop${i < water ? ' is-on' : ''}"></span>`).join('')}
         </div>
-        <div class="water-controls">
-          <button class="round-btn" type="button" data-action="water-minus" aria-label="Remove one glass of water" ${water <= 0 ? 'disabled' : ''}>${icon('minus')}</button>
-          <button class="round-btn round-btn--accent" type="button" data-action="water-plus" aria-label="Add one glass of water" ${water >= goal ? 'disabled' : ''}>${icon('plus')}</button>
-        </div>
+        <span class="vital-hint">Log water in your night ritual</span>
       </div>
     </div>
   </section>`;
@@ -1349,24 +1544,25 @@ function renderWater(day) {
 
 function renderSleep(day, week, selected) {
   const logged = day.sleep > 0;
+  const sleepShort = logged && day.sleep < 6;
   const hours = logged ? formatHours(day.sleep) : '—';
   const sleepLabel = logged
     ? `Sleep over the seven days ending ${shortDate(selected.date)}. Last night: ${hours} hours.`
     : `Sleep over the seven days ending ${shortDate(selected.date)}. No sleep logged for ${selected.isToday ? 'today' : 'this day'} yet.`;
 
-  return `<section class="card vital-card sleep-card" aria-labelledby="sleep-title">
+  return `<section class="card vital-card sleep-card${sleepShort ? ' is-short' : ''}" aria-labelledby="sleep-title">
     ${cardHead(
       'moon',
       'SLEEP',
       'sleep-title',
-      `<div class="mini-stepper">
-        <button type="button" data-action="sleep-minus" aria-label="Reduce sleep by 30 minutes" title="Less sleep" ${day.sleep <= 0 ? 'disabled' : ''}>${icon('minus')}</button>
-        <button type="button" data-action="sleep-plus" aria-label="Add 30 minutes of sleep" title="More sleep" ${day.sleep >= 12 ? 'disabled' : ''}>${icon('plus')}</button>
-      </div>`,
+      `<span class="card-meta">${logged ? 'Logged' : 'No entry'}</span>`,
       'lav',
     )}
     <div class="sleep-body">
-      <div class="metric"><span class="metric-num">${hours}</span>${logged ? '<span class="metric-den">h</span>' : ''}</div>
+      <div class="sleep-metric-line">
+        <div class="metric"><span class="metric-num"${logged ? ` data-counter-key="sleep" data-counter-value="${day.sleep}" data-counter-decimals="${Number.isInteger(day.sleep) ? 0 : 1}"` : ''}>${hours}</span>${logged ? '<span class="metric-den">h</span>' : ''}</div>
+        <span class="sleep-moon${sleepShort ? ' is-dim' : ''}" role="img" aria-label="${sleepShort ? 'Dim moon for a short night' : logged ? 'Moon for a restful night' : 'Moon, no sleep recorded'}">${icon('moon')}</span>
+      </div>
       <div class="sleep-chart" role="img" aria-label="${sleepLabel}">
         ${week
           .map(({ date, day: entry }, i) => {
@@ -1374,7 +1570,7 @@ function renderSleep(day, week, selected) {
             const name = WEEKDAYS_SHORT[date.getDay()];
             const height = night > 0 ? Math.max(6, Math.min(100, (night / 9) * 100)) : 0;
             return `<div class="sleep-col" title="${name}: ${night > 0 ? `${formatHours(night)}h` : 'No entry'}">
-              <div class="sleep-bar-track">${height > 0 ? `<span class="sleep-bar${i === 6 ? ' is-today' : ''}" style="height:${height.toFixed(1)}%"></span>` : ''}</div>
+              <div class="sleep-bar-track">${height > 0 ? `<span class="sleep-bar${i === 6 ? ' is-today' : ''}" style="height:${height.toFixed(1)}%;--sleep-i:${i}"></span>` : ''}</div>
               <span class="sleep-day" aria-hidden="true">${name.charAt(0)}</span>
             </div>`;
           })
@@ -1397,7 +1593,7 @@ function renderHabits(day, week, selected) {
       'habits',
       'HABITS',
       'habits-title',
-      `<span class="card-meta stat-meta"><strong>${pct}%</strong><span>last 7 days</span></span>`,
+      `<span class="card-meta stat-meta"><strong data-counter-key="habit-percent" data-counter-value="${pct}" data-counter-suffix="%">${pct}%</strong><span>last 7 days</span></span>`,
       'lav',
     )}
     <div class="habit-rows">
@@ -1415,7 +1611,7 @@ function renderHabits(day, week, selected) {
           const count = history.filter(Boolean).length;
           const custom = !DEFAULT_HABIT_IDS.has(habit.id);
           return `<div class="habit-row${done ? ' is-done' : ''}">
-          <button class="habit-check" type="button" data-action="toggle-habit" data-id="${esc(habit.id)}" aria-pressed="${done}" aria-label="${done ? 'Mark as not done' : 'Mark as done'}: ${esc(habit.title)}">${done ? icon('check') : ''}</button>
+          <span class="habit-check" aria-hidden="true">${done ? icon('check') : ''}</span>
           <span class="habit-title">${esc(habit.title)}</span>
           ${
             custom
@@ -1447,14 +1643,15 @@ function renderHabits(day, week, selected) {
 
 const GARDEN_PETALS = ['#aaa7ff', '#f0ebc5', '#f2b8c6', '#9fd6e6', '#c9b6ff', '#f4cfa0'];
 
-// One plant per habit: a small sprout when open, a six-petal flower when checked.
-function gardenPlant(bloom) {
+// One plant per habit, with height based on its current streak.
+function gardenPlant(bloom, growth = 1) {
   const petals = [0, 60, 120, 180, 240, 300]
     .map((deg) => `<ellipse cx="32" cy="16" rx="4.6" ry="8" transform="rotate(${deg} 32 26)"/>`)
     .join('');
 
   return `<ellipse class="garden-mound" cx="32" cy="81" rx="11" ry="2.4"/>
-    <g class="garden-grow">
+    <g class="garden-sway">
+    <g class="garden-grow" transform="translate(0 81) scale(1 ${growth.toFixed(2)}) translate(0 -81)">
       <path class="garden-stem" d="${bloom ? 'M32 81C30 66 33 50 32 34' : 'M32 81C31 74 32 68 32 62'}"/>
       ${
         bloom
@@ -1464,10 +1661,11 @@ function gardenPlant(bloom) {
           : `<path class="garden-leaf" d="M32 70C25 68 20 63 19 57C26 58 30 62 32 67Z"/>
         <path class="garden-leaf" d="M32 66C39 64 44 59 45 53C38 54 34 58 32 63Z"/>`
       }
+    </g>
     </g>`;
 }
 
-function renderGarden(day) {
+function renderGarden(day, selected) {
   const habits = state.habits;
   const total = habits.length;
   const bloomed = habits.filter((habit) => day.habits[habit.id]).length;
@@ -1477,17 +1675,19 @@ function renderGarden(day) {
       ? 'Add a habit to plant your first seed.'
       : full
         ? 'All in bloom. Beautiful work.'
-        : 'Check a habit and watch its plant grow.';
+        : 'Tend a habit in the night ritual and watch it grow.';
+  const elapsed = performance.now() / 1000;
 
   return `<section class="card garden-card${full ? ' is-full' : ''}" aria-labelledby="garden-title">
     ${cardHead(
       'sprout',
       'YOUR GARDEN',
       'garden-title',
-      `<span class="card-meta stat-meta garden-meta"><strong>${bloomed}/${total}</strong><span>in bloom</span></span>`,
+      `<span class="card-meta stat-meta garden-meta"><strong><span data-counter-key="garden-bloom" data-counter-value="${bloomed}">${bloomed}</span>/${total}</strong><span>in bloom</span></span>`,
       'lav',
     )}
     <div class="garden-bed">
+      <div class="garden-fireflies" aria-hidden="true">${Array.from({ length: Math.min(bloomed * 2, 8) }, (_, index) => `<span style="--firefly-i:${index};--firefly-delay:${-((elapsed + index * 0.41) % 4.8).toFixed(2)}s"></span>`).join('')}</div>
       ${
         total === 0
           ? `<p class="garden-empty">${icon('sprout')}<span>Your garden is waiting for its first habit.</span></p>`
@@ -1495,10 +1695,12 @@ function renderGarden(day) {
           ${habits
             .map((habit, index) => {
               const bloom = Boolean(day.habits[habit.id]);
-              return `<button class="garden-plant${bloom ? ' is-bloom' : ''}" type="button" data-action="toggle-habit" data-id="${esc(habit.id)}" data-garden-id="${esc(habit.id)}" style="--petal:${GARDEN_PETALS[index % GARDEN_PETALS.length]};--plant-i:${index}" aria-pressed="${bloom}" aria-label="${bloom ? 'In bloom, mark as not done' : 'Not in bloom, mark as done'}: ${esc(habit.title)}" title="${esc(habit.title)}">
-            <svg class="garden-svg" viewBox="0 0 64 84" aria-hidden="true">${gardenPlant(bloom)}</svg>
-            <span class="garden-name">${esc(habit.title)}</span>
-          </button>`;
+              const streak = currentHabitStreak(habit.id, selected.date);
+              const growth = clamp(0.72 + Math.min(streak, 12) * 0.045, 0.72, 1.26);
+              return `<figure class="garden-plant${bloom ? ' is-bloom' : ''}" data-garden-id="${esc(habit.id)}" style="--petal:${GARDEN_PETALS[index % GARDEN_PETALS.length]};--plant-i:${index};--growth:${growth.toFixed(2)};--sway-delay:${-((elapsed + index * 0.37) % 5.8).toFixed(2)}s;--bloom-delay:${-((elapsed + index * 0.26) % 4.2).toFixed(2)}s" aria-label="${esc(habit.title)}, ${streak} ${streak === 1 ? 'day' : 'days'} in a row">
+            <svg class="garden-svg" viewBox="0 0 64 92" aria-hidden="true">${gardenPlant(bloom, growth)}</svg>
+            <figcaption class="garden-name">${esc(habit.title)}<small>${streak} ${streak === 1 ? 'day' : 'days'} in a row</small></figcaption>
+          </figure>`;
             })
             .join('')}
         </div>`
@@ -1527,7 +1729,7 @@ function renderStreaks(day, selected) {
 
         return `<div class="streak-row">
           <div class="streak-count">
-            <span class="streak-num">${days}</span>
+            <span class="streak-num" data-counter-key="streak-${esc(streak.id)}" data-counter-value="${days}">${days}</span>
             <span class="streak-unit">${days === 1 ? 'day' : 'days'}</span>
           </div>
           <div class="streak-info">
@@ -1537,7 +1739,7 @@ function renderStreaks(day, selected) {
               <span style="width:${pct.toFixed(1)}%"></span>
             </div>
           </div>
-          <button class="pill-btn${logged ? ' is-logged' : ''}" type="button" data-action="log-streak" data-id="${streak.id}" aria-label="${logged ? `Streak logged for ${dayLabel}` : `Log this streak for ${dayLabel}`}" ${logged ? 'disabled' : ''}>
+          <button class="pill-btn${logged ? ' is-logged' : ''}" type="button" data-action="log-streak" data-id="${esc(streak.id)}" aria-label="${logged ? `Streak logged for ${dayLabel}` : `Log this streak for ${dayLabel}`}" ${logged ? 'disabled' : ''}>
             ${logged ? `${icon('check')}<span>Logged</span>` : selected.isToday ? 'Log today' : 'Log day'}
           </button>
         </div>`;
@@ -1551,7 +1753,7 @@ function renderStreaks(day, selected) {
 /* ------------------------------------------------------------------ */
 
 function renderWeek() {
-  const now = new Date();
+  const now = appNow();
   const week = recentDays(7, now);
   const today = week[6].day;
   const habits = state.habits;
@@ -1893,6 +2095,14 @@ function renderSettings() {
   const branches = state.mapBranches;
   const lists = state.lists;
 
+  const effectsBody = `<div class="effects-setting">
+    <p class="settings-hint">Choose how the night garden moves. Your system’s reduced-motion preference always takes priority.</p>
+    <div class="effects-options" role="group" aria-label="Animation effects">
+      <button class="effects-option${state.effects === 'full' ? ' is-selected' : ''}" type="button" data-action="set-effects" data-effects="full" aria-pressed="${state.effects === 'full'}">Full</button>
+      <button class="effects-option${state.effects === 'calm' ? ' is-selected' : ''}" type="button" data-action="set-effects" data-effects="calm" aria-pressed="${state.effects === 'calm'}">Calm</button>
+    </div>
+  </div>`;
+
   const waterBody = `<div class="settings-water">
     <label class="settings-field settings-field--num">
       <span>Glasses per day</span>
@@ -2044,6 +2254,7 @@ function renderSettings() {
       `<div class="intro-badge">${icon('settings')} ${agenda.length} events · ${streaks.length} streaks</div>`,
     )}
     <div class="settings-layout">
+      ${settingsCard('spark', 'EFFECTS', state.effects === 'full' ? 'Full motion' : 'Calm motion', effectsBody)}
       ${settingsCard('droplet', 'WATER GOAL', `${goal} glasses`, waterBody)}
       ${settingsCard('habits', 'HABITS', `${habits.length}/${SETTINGS_LIMITS.habit}`, habitsBody)}
       ${settingsCard('clock', 'UP NEXT SCHEDULE', `${agenda.length}/${SETTINGS_LIMITS.agenda}`, agendaBody)}
@@ -2154,8 +2365,81 @@ function handleSettingsForm(kind, form) {
 /* Events                                                              */
 /* ------------------------------------------------------------------ */
 
+function leaveRitual() {
+  ui.ritualActive = false;
+  ui.ritualFinished = false;
+  ui.ritualStep = 0;
+  render({ focus: '[data-action="start-ritual"]' });
+}
+
+function finishRitual() {
+  editSelectedDay().closed = true;
+  ui.ritualFinished = true;
+  saveAndRender({ focus: '[data-action="exit-ritual"]' });
+}
+
 function handleAction(action, id, target) {
+  const pollenStart =
+    action === 'toggle-habit' && !readDay(getSelectedDay().key).habits[id]
+      ? target.getBoundingClientRect()
+      : null;
+
   switch (action) {
+    case 'set-effects': {
+      const effects = target.dataset.effects;
+      if (effects !== 'full' && effects !== 'calm') return;
+      if (state.effects === effects) return;
+      state.effects = effects;
+      saveAndRender({ focus: `[data-action="set-effects"][data-effects="${effects}"]` });
+      return;
+    }
+
+    case 'start-ritual': {
+      const day = readDay(getSelectedDay().key);
+      const goal = waterGoalValue();
+      const complete = [
+        state.habits.length > 0 && state.habits.every((habit) => day.habits[habit.id]),
+        day.water >= goal,
+        day.sleep > 0,
+        day.note.trim().length > 0,
+        Boolean(tomorrowFirstTask()),
+      ];
+      const firstIncomplete = complete.findIndex((done) => !done);
+      ui.ritualStep = firstIncomplete < 0 ? 0 : firstIncomplete;
+      ui.ritualActive = true;
+      ui.ritualFinished = false;
+      render({ focus: '[data-ritual-autofocus]' });
+      return;
+    }
+
+    case 'ritual-back':
+      if (ui.ritualStep <= 0) return;
+      ui.ritualStep -= 1;
+      render({ focus: '[data-ritual-autofocus]' });
+      return;
+
+    case 'ritual-skip':
+      if (ui.ritualStep >= RITUAL_STEPS.length - 1) {
+        finishRitual();
+        return;
+      }
+      ui.ritualStep += 1;
+      render({ focus: '[data-ritual-autofocus]' });
+      return;
+
+    case 'ritual-next':
+      if (ui.ritualStep >= RITUAL_STEPS.length - 1) {
+        finishRitual();
+        return;
+      }
+      ui.ritualStep += 1;
+      render({ focus: '[data-ritual-autofocus]' });
+      return;
+
+    case 'exit-ritual':
+      leaveRitual();
+      return;
+
     case 'set-view': {
       const view = target.dataset.view;
       const today = todayKey();
@@ -2193,6 +2477,39 @@ function handleAction(action, id, target) {
       if (!task) return;
       task.done = !task.done;
       break;
+    }
+
+    case 'delete-task': {
+      const { key } = getSelectedDay();
+      const day = editSelectedDay();
+      const index = day.tasks.findIndex((task) => task.id === id);
+      if (index < 0) return;
+      clearTaskUndo();
+      const deletedTask = { key, task: clone(day.tasks[index]), index };
+      ui.deletedTask = deletedTask;
+      day.tasks.splice(index, 1);
+      taskUndoTimer = window.setTimeout(() => {
+        if (ui.deletedTask !== deletedTask) return;
+        ui.deletedTask = null;
+        taskUndoTimer = null;
+        if (ui.view === 'today' && getSelectedDay().key === deletedTask.key) render({ focus: null });
+      }, 10000);
+      break;
+    }
+
+    case 'undo-delete-task': {
+      const deletedTask = ui.deletedTask;
+      if (!deletedTask) return;
+      clearTaskUndo();
+      const day = readDay(deletedTask.key);
+      if (!day.tasks.some((task) => task.id === deletedTask.task.id)) {
+        day.tasks.splice(deletedTask.index, 0, deletedTask.task);
+        state.days[deletedTask.key] = day;
+      }
+      saveAndRender({
+        focus: `[data-action="toggle-task"][data-id="${CSS.escape(deletedTask.task.id)}"]`,
+      });
+      return;
     }
 
     case 'start-add-task':
@@ -2371,7 +2688,22 @@ function handleAction(action, id, target) {
 
     case 'reset-demo': {
       if (!window.confirm('Reset all planner data to the starting demo?')) return;
-      state = seedState(new Date());
+      clearTaskUndo();
+      state = seedState(appNow());
+      ui.selectedDay = todayKey();
+      ui.addingTask = false;
+      ui.addingHabit = false;
+      ui.editingHabit = null;
+      ui.settingsEdit = null;
+      ui.noteDraft = '';
+      saveAndRender({ focus: null, enter: true });
+      return;
+    }
+
+    case 'start-empty': {
+      if (!window.confirm('Start with an empty garden? This replaces all planner data in this browser.')) return;
+      clearTaskUndo();
+      state = emptyState(appNow());
       ui.selectedDay = todayKey();
       ui.addingTask = false;
       ui.addingHabit = false;
@@ -2390,7 +2722,16 @@ function handleAction(action, id, target) {
 
   if (action === 'toggle-habit') {
     pulseHabitRow(id);
-    pulseSelector(`[data-garden-id="${CSS.escape(id)}"]`);
+    pulseSelector(`[data-garden-id="${CSS.escape(id)}"]`, 'is-growing');
+    const garden = app.querySelector('.garden-bed')?.getBoundingClientRect();
+    if (pollenStart && garden) {
+      nightSky.emitPollen({
+        x: pollenStart.left + pollenStart.width / 2,
+        y: pollenStart.top + pollenStart.height / 2,
+        targetX: garden.left + garden.width / 2,
+        targetY: garden.top + garden.height / 2,
+      });
+    }
   } else if (action === 'toggle-task') {
     pulseSelector(`[data-action="toggle-task"][data-id="${CSS.escape(id)}"]`);
   } else if (action === 'toggle-list') {
@@ -2450,6 +2791,28 @@ app.addEventListener('change', async (event) => {
 });
 
 app.addEventListener('keydown', (event) => {
+  if (ui.ritualActive) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      leaveRitual();
+      return;
+    }
+    if (event.key === 'Tab') {
+      const dialog = app.querySelector('[role="dialog"]');
+      const controls = [...dialog.querySelectorAll('button:not(:disabled), input:not(:disabled)')];
+      if (controls.length) {
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    }
+  }
   if (event.key !== 'Escape') return;
   if (ui.settingsEdit) {
     const { kind, id } = ui.settingsEdit;
@@ -2575,7 +2938,7 @@ app.addEventListener('submit', (event) => {
       id: `note-${Date.now()}`,
       tag: 'Note',
       text: text.slice(0, 400),
-      date: shortDate(new Date()),
+      date: shortDate(appNow()),
     });
     ui.noteDraft = '';
     saveAndRender({ focus: null });
@@ -2584,7 +2947,8 @@ app.addEventListener('submit', (event) => {
 
 function refreshAtMidnight() {
   const now = new Date();
-  const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 4);
+  if (nextDay <= now) nextDay.setDate(nextDay.getDate() + 1);
 
   window.setTimeout(() => {
     const today = todayKey();

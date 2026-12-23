@@ -18,6 +18,15 @@
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
   </head>
   <body>
+    <div id="night-sky" aria-hidden="true">
+      <canvas id="sky-canvas"></canvas>
+      <div class="sky-aurora">
+        <span class="aurora-ribbon aurora-ribbon--one"></span>
+        <span class="aurora-ribbon aurora-ribbon--two"></span>
+      </div>
+    </div>
+    <p id="sky-moon-label" class="sr-only" aria-live="polite"></p>
+    <div id="pollen-layer" aria-hidden="true"></div>
     <div id="app"></div>
     <script type="module" src="/src/main.js"></script>
   </body>

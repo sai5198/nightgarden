@@ -951,9 +951,9 @@ button:disabled {
   position: relative;
   width: 100%;
   display: grid;
-  grid-template-columns: 6px minmax(0, 1fr) 28px;
+  grid-template-columns: 5px minmax(0, 1fr) 32px;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   padding: 10px 8px;
   border-radius: 14px;
   text-align: left;
@@ -962,6 +962,37 @@ button:disabled {
 
 .task-row:hover {
   background: rgba(255, 255, 255, 0.035);
+}
+
+.task-toggle {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  text-align: left;
+}
+
+.task-delete {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: #aaa6bb;
+  transition: color 0.18s ease, background 0.18s ease;
+}
+
+.task-delete:hover,
+.task-delete:focus-visible {
+  color: #ffd1d5;
+  background: rgba(240, 136, 155, 0.12);
+}
+
+.task-delete .icon {
+  width: 15px;
+  height: 15px;
 }
 
 .task-bullet {
@@ -1034,6 +1065,33 @@ button:disabled {
 .task-row.is-done .check-circle {
   background: linear-gradient(135deg, #cfcbff, #8f8aff);
   border-color: transparent;
+}
+
+.task-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 2px;
+  padding: 10px 12px;
+  border: 1px solid rgba(191, 186, 255, 0.2);
+  border-radius: 12px;
+  background: rgba(154, 147, 255, 0.08);
+  color: #e2def5;
+  font-size: 12px;
+}
+
+.task-undo button {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border-radius: 8px;
+  color: #e1dcff;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.task-undo button:hover {
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .empty-line {
@@ -3693,7 +3751,7 @@ button:disabled {
 }
 
 /* Garden: plants rise on page entry, grow on check-in, and sway when all bloom. */
-.shell--enter .garden-plant .garden-grow {
+.shell--enter .garden-plant .garden-sway {
   transform-box: fill-box;
   transform-origin: 50% 100%;
   animation: plantRise 0.75s cubic-bezier(0.22, 0.8, 0.28, 1) both;
@@ -3711,7 +3769,7 @@ button:disabled {
   }
 }
 
-.garden-plant.is-pulsing .garden-grow {
+.garden-plant.is-growing .garden-sway {
   transform-box: fill-box;
   transform-origin: 50% 100%;
   animation: gardenGrow 0.65s cubic-bezier(0.22, 1.3, 0.4, 1) both;
@@ -4360,5 +4418,1061 @@ button:disabled {
   .garden-plant .garden-grow,
   .garden-plant .garden-bloom {
     animation: none !important;
+  }
+}
+
+.shell--enter .garden-plant .garden-sway {
+  animation: plantSway 5.8s ease-in-out infinite;
+  animation-delay: var(--sway-delay, 0s);
+}
+
+.shell--enter .garden-plant .garden-stem {
+  stroke-dashoffset: 100;
+  animation: stemDraw 850ms ease-out calc(var(--enter-delay, 0ms) + 180ms + var(--plant-i, 0) * 90ms) both;
+}
+
+.garden-card.is-full .garden-bloom {
+  animation-delay: var(--bloom-delay, 0s);
+}
+
+html.effects-calm .shell--enter .view,
+html.effects-calm .shell--enter .card,
+html.effects-calm .shell--enter .year-ring,
+html.effects-calm .shell--enter .hero-progress span,
+html.effects-calm .shell--enter .streak-bar span,
+html.effects-calm .shell--enter .map-bar span,
+html.effects-calm .shell--enter .sleep-bar,
+html.effects-calm .shell--enter .garden-plant .garden-stem {
+  animation: none !important;
+}
+
+/* Persistent sky, mounted outside the app renderer */
+
+body {
+  background: #07070c;
+}
+
+#night-sky {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 66% 45% at 8% -6%, rgba(80, 77, 175, 0.38), transparent 68%),
+    radial-gradient(ellipse 48% 38% at 95% -4%, rgba(63, 66, 131, 0.3), transparent 68%),
+    linear-gradient(180deg, #090a13 0%, #080910 58%, #07070c 100%);
+}
+
+#sky-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.sky-aurora {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0.68;
+  mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.62) 34%, transparent 64%);
+}
+
+.aurora-ribbon {
+  position: absolute;
+  top: -40%;
+  width: 76vw;
+  height: 75vh;
+  border-radius: 50%;
+  filter: blur(72px);
+  transform: rotate(-16deg);
+  will-change: transform, opacity;
+}
+
+.aurora-ribbon--one {
+  left: -18%;
+  background: radial-gradient(ellipse at center, rgba(62, 142, 131, 0.22), rgba(54, 91, 156, 0.12) 36%, transparent 70%);
+  animation: auroraDriftOne 34s ease-in-out infinite alternate;
+}
+
+.aurora-ribbon--two {
+  right: -24%;
+  top: -46%;
+  background: radial-gradient(ellipse at center, rgba(107, 86, 173, 0.19), rgba(66, 136, 130, 0.11) 38%, transparent 72%);
+  animation: auroraDriftTwo 42s ease-in-out infinite alternate;
+}
+
+#app {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+}
+
+#pollen-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pollen-mote {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #e8edb7;
+  box-shadow: 0 0 9px 3px rgba(205, 235, 153, 0.6), 0 0 18px rgba(159, 221, 175, 0.48);
+  animation: pollenFlight 1.15s cubic-bezier(0.18, 0.72, 0.28, 1) both;
+}
+
+@keyframes auroraDriftOne {
+  from { transform: translate3d(-3%, 0, 0) rotate(-16deg) scale(0.96); }
+  to { transform: translate3d(8%, 7%, 0) rotate(-8deg) scale(1.08); }
+}
+
+@keyframes auroraDriftTwo {
+  from { transform: translate3d(5%, 2%, 0) rotate(12deg) scale(1.02); }
+  to { transform: translate3d(-8%, 9%, 0) rotate(3deg) scale(0.93); }
+}
+
+@keyframes pollenFlight {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.25); }
+  16% { opacity: 0.95; }
+  80% { opacity: 0.8; }
+  100% { opacity: 0; transform: translate3d(var(--pollen-x), var(--pollen-y), 0) scale(0.55); }
+}
+
+/* Changes should animate locally, not replay with each full app render. */
+
+.shell--enter .card.will-reveal {
+  animation: none;
+}
+
+.card.will-reveal {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+}
+
+.card.is-revealed {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 560ms ease, transform 560ms cubic-bezier(0.22, 0.8, 0.28, 1);
+}
+
+.garden-sway {
+  animation-delay: var(--sway-delay, calc(var(--plant-i, 0) * -0.37s));
+}
+
+.garden-fireflies span {
+  animation-delay: var(--firefly-delay, calc(var(--firefly-i, 0) * -0.41s));
+}
+
+.garden-plant.is-growing .garden-stem {
+  stroke-dashoffset: 100;
+  animation: stemDraw 760ms ease-out both;
+}
+
+.garden-plant.is-growing .garden-bloom ellipse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: petalUnfold 520ms ease-out both;
+}
+
+.garden-plant.is-growing .garden-bloom ellipse:nth-child(1) { animation-delay: 80ms; }
+.garden-plant.is-growing .garden-bloom ellipse:nth-child(2) { animation-delay: 140ms; }
+.garden-plant.is-growing .garden-bloom ellipse:nth-child(3) { animation-delay: 200ms; }
+.garden-plant.is-growing .garden-bloom ellipse:nth-child(4) { animation-delay: 260ms; }
+.garden-plant.is-growing .garden-bloom ellipse:nth-child(5) { animation-delay: 320ms; }
+.garden-plant.is-growing .garden-bloom ellipse:nth-child(6) { animation-delay: 380ms; }
+
+.glass-fill::after {
+  animation-delay: var(--shine-delay, 0s);
+}
+
+.water-bubble {
+  position: absolute;
+  bottom: 6px;
+  width: 4px;
+  height: 4px;
+  border: 1px solid rgba(244, 244, 255, 0.66);
+  border-radius: 50%;
+  background: rgba(210, 216, 255, 0.18);
+  animation: waterBubbleRise 2.8s ease-in-out infinite;
+}
+
+.water-card.is-pulsing .glass-fill::before {
+  animation: waterWave 720ms ease-in-out;
+}
+
+.water-card.is-pulsing .water-bubble {
+  animation-duration: 1.1s;
+}
+
+@keyframes waterBubbleRise {
+  0% { opacity: 0; transform: translate3d(0, 4px, 0) scale(0.7); }
+  28% { opacity: 0.72; }
+  100% { opacity: 0; transform: translate3d(2px, -20px, 0) scale(1.12); }
+}
+
+@keyframes waterWave {
+  0%, 100% { transform: translateX(0) scaleX(1); }
+  48% { transform: translateX(4px) scaleX(1.12); }
+}
+
+.sleep-metric-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sleep-moon {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(220, 216, 255, 0.18);
+  border-radius: 50%;
+  background: rgba(172, 168, 255, 0.08);
+  color: #e6e2c6;
+  transition: opacity 0.35s ease, box-shadow 0.35s ease;
+}
+
+.sleep-moon .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.sleep-moon.is-dim {
+  opacity: 0.38;
+  box-shadow: none;
+}
+
+.sleep-card.is-pulsing .sleep-bar,
+.shell--enter .sleep-bar {
+  transform-origin: center bottom;
+  animation: sleepGrow 700ms cubic-bezier(0.22, 0.8, 0.28, 1) both;
+}
+
+.shell--enter .sleep-bar {
+  animation-delay: calc(var(--enter-delay, 0ms) + 200ms + var(--sleep-i, 0) * 70ms);
+}
+
+.sleep-card.is-pulsing .sleep-bar {
+  animation-delay: calc(var(--sleep-i, 0) * 75ms);
+}
+
+button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+button:focus-visible {
+  scroll-margin: 12px;
+}
+
+.effects-options {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 13px;
+  background: rgba(7, 7, 14, 0.42);
+}
+
+.effects-option {
+  min-height: 38px;
+  flex: 1;
+  padding: 7px 12px;
+  border-radius: 9px;
+  color: #bcb8ca;
+  font-size: 12px;
+  font-weight: 750;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.effects-option:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #f3f0e7;
+}
+
+.effects-option.is-selected {
+  background: linear-gradient(135deg, rgba(208, 204, 255, 0.23), rgba(157, 151, 255, 0.16));
+  box-shadow: inset 0 0 0 1px rgba(192, 187, 255, 0.18);
+  color: #f2efff;
+}
+
+html.effects-calm .aurora-ribbon,
+html.effects-calm .garden-sway,
+html.effects-calm .garden-fireflies span,
+html.effects-calm .garden-plant.is-growing .garden-stem,
+html.effects-calm .garden-plant.is-growing .garden-bloom ellipse,
+html.effects-calm .water-bubble,
+html.effects-calm .water-card.is-pulsing .glass-fill::before,
+html.effects-calm .glass-fill::after,
+html.effects-calm .sleep-card.is-pulsing .sleep-bar,
+html.effects-calm .ritual-finale-flower,
+html.effects-calm .ritual-finale-flower .garden-stem,
+html.effects-calm .ritual-finale-flower .garden-bloom ellipse,
+html.effects-calm .ritual-firefly-crescent span,
+html.effects-calm .ritual-finale h1,
+html.effects-calm .pollen-mote {
+  animation: none !important;
+}
+
+html.effects-calm .aurora-ribbon {
+  opacity: 0.48;
+  transform: none;
+}
+
+html.effects-calm .card.will-reveal,
+html.effects-calm .ritual-finale h1 {
+  opacity: 1;
+  transform: none;
+}
+
+html.effects-calm button:not(:disabled):active {
+  transform: none;
+}
+
+@media (max-width: 760px) {
+  .aurora-ribbon {
+    width: 110vw;
+    height: 55vh;
+    filter: blur(54px);
+  }
+
+  .effects-options {
+    max-width: 230px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #night-sky *,
+  #pollen-layer *,
+  .card.will-reveal,
+  .garden-sway,
+  .garden-fireflies span,
+  .garden-plant.is-growing .garden-stem,
+  .garden-plant.is-growing .garden-bloom ellipse,
+  .shell--enter .garden-plant .garden-stem,
+  .water-bubble,
+  .water-card.is-pulsing .glass-fill::before,
+  .glass-fill::after,
+  .sleep-card.is-pulsing .sleep-bar,
+  .ritual-finale-flower,
+  .ritual-finale-flower .garden-stem,
+  .ritual-finale-flower .garden-bloom ellipse,
+  .ritual-firefly-crescent span,
+  .ritual-finale h1 {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* Morning letter and the living garden */
+
+.morning-letter {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 18px;
+  padding: 20px 24px;
+  border-color: rgba(240, 235, 197, 0.18);
+  background:
+    radial-gradient(ellipse 42% 140% at 0% 50%, rgba(240, 235, 197, 0.1), transparent 80%),
+    linear-gradient(135deg, rgba(28, 27, 44, 0.94), rgba(13, 13, 23, 0.92));
+}
+
+.morning-letter-mark {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(240, 235, 197, 0.22);
+  border-radius: 50%;
+  color: var(--cream);
+  box-shadow: 0 0 24px rgba(240, 235, 197, 0.1);
+}
+
+.morning-letter-mark .icon {
+  width: 17px;
+  height: 17px;
+}
+
+.morning-letter-copy {
+  min-width: 0;
+}
+
+.card-eyebrow {
+  color: #c8c3a9;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+.morning-letter h2 {
+  margin-top: 2px;
+  color: #f3efd9;
+  font-family: var(--font-display);
+  font-size: 26px;
+  line-height: 1.15;
+}
+
+.morning-letter-line {
+  margin-top: 8px;
+  color: #e4e0d4;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.morning-letter-task {
+  margin-top: 7px;
+  color: #c4c0d0;
+  font-size: 12px;
+}
+
+.morning-letter-task span {
+  color: #d7d2b8;
+  font-weight: 700;
+}
+
+.garden-card {
+  min-height: 330px;
+  margin-bottom: 18px;
+  padding: 22px 24px 18px;
+  background:
+    radial-gradient(ellipse 70% 70% at 50% 100%, rgba(62, 103, 93, 0.16), transparent 76%),
+    linear-gradient(150deg, rgba(17, 20, 33, 0.94), rgba(10, 12, 21, 0.96));
+}
+
+.garden-bed {
+  min-height: 236px;
+  padding: 10px 12px 4px;
+  background:
+    radial-gradient(ellipse 80% 56% at 50% 100%, rgba(72, 115, 93, 0.27), transparent 82%),
+    radial-gradient(ellipse 90% 60% at 50% 0%, rgba(160, 153, 255, 0.1), transparent 76%),
+    linear-gradient(180deg, rgba(18, 24, 35, 0.44), rgba(10, 16, 20, 0.74));
+}
+
+.garden-plants {
+  min-height: 218px;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  align-items: end;
+  gap: 8px;
+  padding: 22px 12px 4px;
+}
+
+.garden-plant {
+  margin: 0;
+  position: relative;
+  z-index: 1;
+  gap: 0;
+  padding: 2px 6px 6px;
+  color: #d4d1c5;
+  text-align: center;
+}
+
+.garden-plant.is-bloom {
+  color: #f0ebd8;
+}
+
+.garden-svg {
+  width: 100%;
+  max-width: 110px;
+  height: 150px;
+  overflow: visible;
+}
+
+.garden-sway {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: plantSway 5.8s ease-in-out infinite;
+  animation-delay: calc(var(--plant-i, 0) * -0.37s);
+}
+
+.garden-stem {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  filter: drop-shadow(0 0 3px rgba(139, 218, 172, 0.3));
+}
+
+.garden-plant.is-bloom .garden-bloom ellipse {
+  filter: drop-shadow(0 0 4px var(--petal));
+}
+
+.garden-name {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  white-space: normal;
+  overflow: visible;
+  line-height: 1.25;
+}
+
+.garden-name small {
+  color: #a9a5ba;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.garden-fireflies {
+  position: absolute;
+  inset: 12px 10px 32px;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.garden-fireflies span,
+.ritual-firefly-crescent span {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #d9e8a9;
+  box-shadow: 0 0 8px 2px rgba(210, 235, 154, 0.55);
+  animation: fireflyDrift 4.8s ease-in-out infinite alternate;
+  animation-delay: calc(var(--firefly-i, 0) * -0.41s);
+}
+
+.garden-fireflies span:nth-child(1) { left: 16%; top: 28%; }
+.garden-fireflies span:nth-child(2) { left: 27%; top: 46%; }
+.garden-fireflies span:nth-child(3) { left: 40%; top: 21%; }
+.garden-fireflies span:nth-child(4) { left: 56%; top: 38%; }
+.garden-fireflies span:nth-child(5) { left: 68%; top: 19%; }
+.garden-fireflies span:nth-child(6) { left: 79%; top: 43%; }
+.garden-fireflies span:nth-child(7) { left: 87%; top: 24%; }
+.garden-fireflies span:nth-child(8) { left: 48%; top: 58%; }
+
+.vital-hint {
+  color: #a8a4b9;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+/* Full-screen night ritual */
+
+body.ritual-open {
+  overflow: hidden;
+}
+
+.ritual-launch {
+  width: 100%;
+  min-height: 66px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 10px 14px;
+  border: 1px solid rgba(180, 175, 255, 0.2);
+  border-radius: 16px;
+  background: rgba(162, 155, 255, 0.07);
+  text-align: left;
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+}
+
+.ritual-launch:hover {
+  border-color: rgba(190, 187, 255, 0.5);
+  background: rgba(162, 155, 255, 0.12);
+}
+
+.ritual-launch-moon {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #e8e4ff, #a5a0ff 65%, #625dcc);
+  color: #19172e;
+  box-shadow: 0 0 22px rgba(165, 160, 255, 0.32);
+}
+
+.ritual-launch-moon .icon {
+  width: 19px;
+  height: 19px;
+}
+
+.ritual-launch > span:nth-child(2) {
+  min-width: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.ritual-launch strong {
+  color: #f2efff;
+  font-size: 13px;
+}
+
+.ritual-launch small {
+  margin-top: 2px;
+  color: #b6b2c9;
+  font-size: 10.5px;
+}
+
+.ritual-launch-arrow {
+  color: #c2beed;
+}
+
+.ritual-launch-arrow .icon {
+  width: 17px;
+  height: 17px;
+}
+
+.ritual-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  background: rgba(4, 5, 12, 0.86);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.ritual-dialog {
+  position: relative;
+  width: min(100%, 720px);
+  min-height: min(640px, 100dvh);
+  max-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 24px clamp(22px, 6vw, 56px);
+  border: 1px solid rgba(211, 207, 255, 0.13);
+  border-radius: 28px;
+  background:
+    radial-gradient(ellipse 70% 65% at 50% 0%, rgba(120, 110, 233, 0.18), transparent 78%),
+    linear-gradient(145deg, #121322, #090a12 72%);
+  box-shadow: 0 28px 100px rgba(0, 0, 0, 0.55), inset 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.ritual-dialog-head,
+.ritual-dialog-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ritual-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #d5d1ef;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.ritual-progress svg {
+  width: 48px;
+  height: 48px;
+  overflow: visible;
+  color: #c4c0ff;
+}
+
+.ritual-progress circle {
+  fill: none;
+  stroke-width: 3;
+}
+
+.ritual-moon-track {
+  stroke: rgba(255, 255, 255, 0.15);
+}
+
+.ritual-moon-fill {
+  stroke: #c7c2ff;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+  transition: stroke-dashoffset 0.6s ease;
+}
+
+.ritual-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  color: #c4c0d3;
+  font-size: 12px;
+}
+
+.ritual-exit:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+
+.ritual-exit .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.ritual-dialog-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 40px 0;
+}
+
+.ritual-dialog-body .card-eyebrow {
+  color: #c3bfff;
+}
+
+.ritual-dialog-body h1,
+.ritual-finale h1 {
+  max-width: 600px;
+  margin: 8px 0 20px;
+  color: #f4f0e3;
+  font-family: var(--font-display);
+  font-size: clamp(42px, 10vw, 68px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 0.98;
+}
+
+.ritual-screen-hint,
+.ritual-screen-state,
+.ritual-screen-label {
+  max-width: 520px;
+  color: #c3bfd1;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.ritual-screen-state {
+  margin-top: 18px;
+  color: #aaa6bd;
+  font-size: 12px;
+}
+
+.ritual-screen-label {
+  margin-bottom: 12px;
+}
+
+.ritual-dialog-body .ritual-habits {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 18px;
+}
+
+.ritual-dialog-body .ritual-habit {
+  width: min(100%, 460px);
+  min-height: 48px;
+  padding: 9px 14px 9px 11px;
+  font-size: 13px;
+}
+
+.ritual-dialog-body .ritual-tick {
+  width: 21px;
+  height: 21px;
+}
+
+.ritual-dialog-body .ritual-control {
+  gap: 20px;
+  margin-top: 24px;
+}
+
+.ritual-dialog-body .ritual-step-btn {
+  width: 46px;
+  height: 46px;
+}
+
+.ritual-dialog-body .ritual-value {
+  min-width: 130px;
+  text-align: center;
+  font-size: 32px;
+}
+
+.ritual-dialog-body .ritual-value small {
+  font-size: 13px;
+}
+
+.ritual-dialog-body .ritual-line,
+.ritual-dialog-body .ritual-tomorrow {
+  width: min(100%, 540px);
+  margin-top: 15px;
+}
+
+.ritual-dialog-body .ritual-line input,
+.ritual-dialog-body .ritual-tomorrow input {
+  min-height: 52px;
+  font-size: 14px;
+}
+
+.ritual-dialog-foot {
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ritual-back,
+.ritual-skip {
+  min-height: 42px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  color: #c4c0d2;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ritual-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ritual-back .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.ritual-back:hover:not(:disabled),
+.ritual-skip:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+
+.ritual-back:disabled {
+  opacity: 0.36;
+}
+
+.ritual-next {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 17px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #d6d2ff, #9993ff);
+  color: #17162b;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 10px 28px -16px rgba(174, 169, 255, 0.8);
+}
+
+.ritual-next:hover {
+  filter: brightness(1.08);
+}
+
+.ritual-next .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.ritual-finale {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.ritual-finale-garden {
+  width: min(100%, 420px);
+  min-height: 130px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  overflow: hidden;
+  margin-bottom: 12px;
+  border-bottom: 1px solid rgba(127, 174, 151, 0.38);
+}
+
+.ritual-finale-progress {
+  width: 42px;
+  height: 42px;
+  margin-bottom: 5px;
+  color: #d3ceff;
+}
+
+.ritual-finale-progress svg {
+  width: 100%;
+  height: 100%;
+}
+
+.ritual-finale-progress circle {
+  fill: none;
+  stroke-width: 4;
+}
+
+.ritual-finale-progress .ritual-moon-track {
+  stroke: rgba(255, 255, 255, 0.14);
+}
+
+.ritual-finale-progress .ritual-moon-fill {
+  stroke: currentColor;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+}
+
+.ritual-finale-flower {
+  width: min(17vw, 72px);
+  height: 112px;
+  flex: 1 1 40px;
+  overflow: visible;
+  transform: translateY(28px) scale(0.82);
+  transform-origin: 50% 100%;
+  animation: finaleBloom 900ms cubic-bezier(0.2, 0.8, 0.25, 1.15) var(--flower-delay) both;
+}
+
+.ritual-finale-flower .garden-stem {
+  stroke-dasharray: 100;
+  animation: stemDraw 950ms ease-out var(--flower-delay) both;
+}
+
+.ritual-finale-flower .garden-bloom ellipse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: petalUnfold 560ms ease-out calc(var(--flower-delay) + 360ms) both;
+}
+
+.ritual-finale-flower .garden-bloom ellipse:nth-child(1) { animation-delay: calc(var(--flower-delay) + 280ms); }
+.ritual-finale-flower .garden-bloom ellipse:nth-child(2) { animation-delay: calc(var(--flower-delay) + 340ms); }
+.ritual-finale-flower .garden-bloom ellipse:nth-child(3) { animation-delay: calc(var(--flower-delay) + 400ms); }
+.ritual-finale-flower .garden-bloom ellipse:nth-child(4) { animation-delay: calc(var(--flower-delay) + 460ms); }
+.ritual-finale-flower .garden-bloom ellipse:nth-child(5) { animation-delay: calc(var(--flower-delay) + 520ms); }
+.ritual-finale-flower .garden-bloom ellipse:nth-child(6) { animation-delay: calc(var(--flower-delay) + 580ms); }
+
+.ritual-firefly-crescent {
+  position: relative;
+  width: 210px;
+  height: 74px;
+  margin: 0 auto 15px;
+}
+
+.ritual-firefly-crescent span {
+  position: absolute;
+  animation: fireflyGather 720ms ease-out both;
+}
+
+.ritual-finale .card-eyebrow {
+  margin-top: 8px;
+  color: #ded8aa;
+}
+
+.ritual-finale h1 {
+  margin: 8px 0 12px;
+  opacity: 0;
+  animation: sleepWell 1s ease 700ms both;
+}
+
+.ritual-finale > p:not(.card-eyebrow) {
+  max-width: 360px;
+  margin-bottom: 22px;
+  color: #c3bfd1;
+  font-size: 13px;
+}
+
+.ritual-finale .ritual-next {
+  min-width: 170px;
+}
+
+@keyframes plantSway {
+  0%, 100% { transform: rotate(-1.5deg); }
+  50% { transform: rotate(1.5deg); }
+}
+
+@keyframes fireflyDrift {
+  from { transform: translate3d(0, 0, 0); opacity: 0.68; }
+  to { transform: translate3d(7px, -9px, 0); opacity: 0.95; }
+}
+
+@keyframes stemDraw {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes petalUnfold {
+  from { opacity: 0; transform: scale(0.12); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes finaleBloom {
+  from { opacity: 0.2; transform: translateY(28px) scale(0.82); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes fireflyGather {
+  from { opacity: 0; transform: translate3d(0, 20px, 0) scale(0.45); }
+  to { opacity: 0.94; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes sleepWell {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 760px) {
+  .garden-card {
+    min-height: 0;
+    padding: 18px 16px 14px;
+  }
+
+  .garden-bed {
+    min-height: 206px;
+    padding-inline: 5px;
+  }
+
+  .garden-plants {
+    min-height: 190px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+    padding: 20px 4px 2px;
+  }
+
+  .garden-svg {
+    height: 128px;
+  }
+
+  .ritual-overlay {
+    place-items: stretch;
+  }
+
+  .ritual-dialog {
+    width: 100%;
+    min-height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    padding: max(18px, env(safe-area-inset-top)) 22px max(18px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 380px) {
+  .morning-letter {
+    gap: 11px;
+    padding: 17px 15px;
+  }
+
+  .ritual-dialog {
+    padding-right: 17px;
+    padding-left: 17px;
+  }
+
+  .ritual-skip {
+    padding-inline: 5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garden-sway,
+  .garden-fireflies span,
+  .ritual-finale-flower,
+  .ritual-finale-flower .garden-stem,
+  .ritual-finale-flower .garden-bloom ellipse,
+  .ritual-firefly-crescent span,
+  .ritual-finale h1 {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

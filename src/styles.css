@@ -1505,6 +1505,12 @@ button:disabled {
 
 /* Sleep ------------------------------------------------------------ */
 
+.sleep-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .mini-stepper {
   display: flex;
   gap: 5px;

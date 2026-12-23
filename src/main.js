@@ -1558,7 +1558,13 @@ function renderSleep(day, week, selected) {
       'moon',
       'SLEEP',
       'sleep-title',
-      `<span class="card-meta">${logged ? 'Logged' : 'No entry'}</span>`,
+      `<div class="sleep-tools">
+        <span class="card-meta">${logged ? 'Logged' : 'No entry'}</span>
+        <div class="mini-stepper">
+          <button type="button" data-action="sleep-minus" aria-label="Reduce sleep by 30 minutes" title="Less sleep"${day.sleep <= 0 ? ' disabled' : ''}>${icon('minus')}</button>
+          <button type="button" data-action="sleep-plus" aria-label="Add 30 minutes of sleep" title="More sleep"${day.sleep >= 12 ? ' disabled' : ''}>${icon('plus')}</button>
+        </div>
+      </div>`,
       'lav',
     )}
     <div class="sleep-body">

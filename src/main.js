@@ -1536,7 +1536,10 @@ function renderWater(day) {
         <div class="water-drops" aria-hidden="true">
           ${Array.from({ length: goal }, (_, i) => `<span class="water-drop${i < water ? ' is-on' : ''}"></span>`).join('')}
         </div>
-        <span class="vital-hint">Log water in your night ritual</span>
+        <div class="water-controls">
+          <button class="round-btn" type="button" data-action="water-minus" aria-label="Remove one glass of water"${water <= 0 ? ' disabled' : ''}>${icon('minus')}</button>
+          <button class="round-btn round-btn--accent" type="button" data-action="water-plus" aria-label="Add one glass of water"${water >= goal ? ' disabled' : ''}>${icon('plus')}</button>
+        </div>
       </div>
     </div>
   </section>`;

@@ -176,6 +176,25 @@ const SAMPLE_TASKS = [
 const DEFAULT_BUDGET_LIMIT = 1500;
 const BUDGET_CATEGORIES = ['Food', 'Home', 'Transport', 'Fun', 'Health', 'Other'];
 
+// Sample expenses. They count in every month until you delete them, so the
+// demo budget never drops to $0 when a new month starts.
+const DEMO_BUDGET_ITEMS = [
+  { id: 'expense-1', title: 'Groceries', amount: 84.2, category: 'Food' },
+  { id: 'expense-2', title: 'Train pass', amount: 49, category: 'Transport' },
+  { id: 'expense-3', title: 'Movie night', amount: 24, category: 'Fun' },
+  { id: 'expense-4', title: 'New notebook', amount: 18.5, category: 'Other' },
+];
+
+function isDemoExpense(item) {
+  return DEMO_BUDGET_ITEMS.some(
+    (demo) =>
+      demo.id === item.id &&
+      demo.title === item.title &&
+      demo.amount === item.amount &&
+      demo.category === item.category,
+  );
+}
+
 const DEFAULT_READING = [
   { id: 'book-1', title: 'The Creative Act', author: 'Rick Rubin', status: 'reading' },
   { id: 'book-2', title: 'Four Thousand Weeks', author: 'Oliver Burkeman', status: 'to-read' },
@@ -285,12 +304,7 @@ function defaultBudget(now = appNow()) {
   const month = monthKey(now);
   return {
     limit: DEFAULT_BUDGET_LIMIT,
-    items: [
-      { id: 'expense-1', title: 'Groceries', amount: 84.2, category: 'Food', month },
-      { id: 'expense-2', title: 'Train pass', amount: 49, category: 'Transport', month },
-      { id: 'expense-3', title: 'Movie night', amount: 24, category: 'Fun', month },
-      { id: 'expense-4', title: 'New notebook', amount: 18.5, category: 'Other', month },
-    ],
+    items: DEMO_BUDGET_ITEMS.map((demo) => ({ ...demo, month, demo: true })),
   };
 }
 
@@ -659,13 +673,19 @@ function normalizeBudget(raw, strict) {
     let id = typeof item.id === 'string' ? item.id.trim().slice(0, 40) : '';
     if (!id || used.has(id)) id = uniqueId(used, `expense-${index + 1}`);
     used.add(id);
-    items.push({
+    const expense = {
       id,
       title: item.title.trim().slice(0, 50),
       amount: clamp(Math.round(amount * 100) / 100, 0.01, 10000000),
       category: BUDGET_CATEGORIES.includes(item.category) ? item.category : 'Other',
       month: typeof item.month === 'string' && /^\d{4}-\d{2}$/.test(item.month) ? item.month : monthKey(appNow()),
-    });
+    };
+    // Old saved data has no demo flag: mark the sample lines once by content.
+    if (item.demo === true || isDemoExpense(expense)) {
+      expense.demo = true;
+      expense.month = monthKey(appNow());
+    }
+    items.push(expense);
   }
 
   return { limit, items };
@@ -2156,7 +2176,7 @@ function renderBudget() {
   const month = monthKey(now);
   const monthName = now.toLocaleDateString('en-US', { month: 'long' });
   const limit = budgetLimitValue();
-  const items = state.budget.items.filter((item) => item.month === month);
+  const items = state.budget.items.filter((item) => item.demo === true || item.month === month);
   const spent = items.reduce((sum, item) => sum + item.amount, 0);
   const left = limit - spent;
   const over = left < 0;

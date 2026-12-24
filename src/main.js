@@ -1616,6 +1616,11 @@ function renderPlan(day, selected) {
         ? `<div class="task-undo" role="status">Task deleted.<button type="button" data-action="undo-delete-task">Undo</button></div>`
         : ''
     }
+    <label class="daily-note">
+      <span class="daily-note-icon" aria-hidden="true">${icon('pen')}</span>
+      <span class="sr-only">${selected.isToday ? 'Note for today' : `Note for ${shortDate(selected.date)}`}</span>
+      <input type="text" maxlength="120" data-input="daily-note" value="${esc(day.note)}" placeholder="${selected.isToday ? 'Add a note for today...' : 'Add a note for this day...'}">
+    </label>
   </section>`;
 }
 
@@ -1808,7 +1813,7 @@ function renderGarden(day, selected) {
       ? 'Add a habit to plant your first seed.'
       : full
         ? 'All in bloom. Beautiful work.'
-        : 'Tend a habit in the night ritual and watch it grow.';
+        : 'Tap a plant to check or uncheck its habit.';
   const elapsed = performance.now() / 1000;
 
   return `<section class="card garden-card${full ? ' is-full' : ''}" aria-labelledby="garden-title">
@@ -1830,10 +1835,10 @@ function renderGarden(day, selected) {
               const bloom = Boolean(day.habits[habit.id]);
               const streak = currentHabitStreak(habit.id, selected.date);
               const growth = clamp(0.72 + Math.min(streak, 12) * 0.045, 0.72, 1.26);
-              return `<figure class="garden-plant${bloom ? ' is-bloom' : ''}" data-garden-id="${esc(habit.id)}" style="--petal:${GARDEN_PETALS[index % GARDEN_PETALS.length]};--plant-i:${index};--growth:${growth.toFixed(2)};--sway-delay:${-((elapsed + index * 0.37) % 5.8).toFixed(2)}s;--bloom-delay:${-((elapsed + index * 0.26) % 4.2).toFixed(2)}s" aria-label="${esc(habit.title)}, ${streak} ${streak === 1 ? 'day' : 'days'} in a row">
+              return `<button class="garden-plant${bloom ? ' is-bloom' : ''}" type="button" data-action="toggle-habit" data-id="${esc(habit.id)}" data-garden-id="${esc(habit.id)}" style="--petal:${GARDEN_PETALS[index % GARDEN_PETALS.length]};--plant-i:${index};--growth:${growth.toFixed(2)};--sway-delay:${-((elapsed + index * 0.37) % 5.8).toFixed(2)}s;--bloom-delay:${-((elapsed + index * 0.26) % 4.2).toFixed(2)}s" aria-pressed="${bloom}" aria-label="${bloom ? 'In bloom, mark as not done' : 'Not in bloom, mark as done'}: ${esc(habit.title)}, ${streak} ${streak === 1 ? 'day' : 'days'} in a row" title="${esc(habit.title)}">
             <svg class="garden-svg" viewBox="0 0 64 92" aria-hidden="true">${gardenPlant(bloom, growth)}</svg>
-            <figcaption class="garden-name">${esc(habit.title)}<small>${streak} ${streak === 1 ? 'day' : 'days'} in a row</small></figcaption>
-          </figure>`;
+            <span class="garden-name">${esc(habit.title)}<small>${streak} ${streak === 1 ? 'day' : 'days'} in a row</small></span>
+          </button>`;
             })
             .join('')}
         </div>`

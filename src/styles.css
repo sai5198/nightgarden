@@ -1903,9 +1903,18 @@ button:disabled {
   align-items: center;
   gap: 2px;
   padding: 4px 2px 3px;
+  border: 0;
   border-radius: 14px;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
   color: #7f7c94;
   transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease;
+}
+
+.garden-plant:focus-visible {
+  outline: 2px solid rgba(170, 167, 255, 0.7);
+  outline-offset: 2px;
 }
 
 .garden-plant:hover {

@@ -35,7 +35,7 @@ Nightgarden is one page with seven tabs.
 - **Life Admin** - a longer to-do list with due labels (for example "This week"). Items stay until you tick them off.
 - **Water** - a glass that fills as you log cups. The goal is 8 cups by default and you can change it in Settings (1 to 16). Use plus and minus.
 - **Sleep** - hours slept for the night, with plus and minus, and a small bar chart of the last 7 nights.
-- **Your Garden** - one plant for each habit. An unchecked habit is a small sprout. A checked habit grows into a flower. Click a plant to check or uncheck its habit.
+- **Your Garden** - one plant for each habit. An unchecked habit is a small sprout. A checked habit grows into a flower. Click or tap a plant to check or uncheck its habit.
 - **Habits** - the habit list with a 7-day dot row for each habit, a 7-day rate and an "Add habit" button. On Today you can rename and delete habits you add yourself; the four starter habits stay fixed there. In Settings you can add, rename and delete any habit, the starter ones too.
 - **Streaks** - two streaks ("No scrolling in bed" and "No sugar on weekdays") with a "Log today" button.
 

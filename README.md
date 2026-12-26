@@ -107,7 +107,7 @@ nightgarden/
 | File | What it is |
 | --- | --- |
 | `index.html` | The single HTML page. Sets the title "Nightgarden", the description, the dark theme color, the mobile app metas and the icons. It also holds the night sky layers (`#night-sky` with the sky canvas and the two aurora ribbons, and `#pollen-layer`), the app root and the script tag. The app draws everything else. |
-| `src/main.js` | The whole app, with no framework. It holds the starter data, the store, the six view builders, the Settings editor, the click and form handlers, backup export and import, the install button, the Effects setting and card reveal. |
+| `src/main.js` | The whole app, with no framework. It holds the starter data, the store, the seven view builders, the Settings editor, the click and form handlers, backup export and import, the install button, the Effects setting and card reveal. |
 | `src/night-sky.js` | Draws the night sky on the canvas: stars (112 on most screens, 32 in Calm, fewer on weak devices), the real moon phase for the selected day, an occasional shooting star, and pollen particles on taps. It stops when the Effects mode is Calm, when the system asks for reduced motion, or when the tab is hidden. It also writes the moon phase to a hidden live label for screen readers. |
 | `src/styles.css` | The whole look. CSS variables for colors, glass card styles, grid and phone layout, garden plant styles, night sky and aurora styles, screen-entry and card reveal animations, and the reduced-motion rules. |
 | `src/assets/fonts/` | The two bundled fonts. Vite copies them into `dist/assets` with hashed names. The app does not load fonts from the internet. |
